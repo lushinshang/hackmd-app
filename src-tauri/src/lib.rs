@@ -7,7 +7,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{Emitter, Manager, State};
-use tauri_plugin_dialog::{DialogExt, FilePath};
+use tauri_plugin_dialog::{DialogExt, FilePath, MessageDialogButtons, MessageDialogKind};
 
 #[derive(Debug, Clone, Serialize)]
 struct OpenedFilePayload {
@@ -36,6 +36,21 @@ struct SearchResultDto {
 
 #[derive(Default)]
 struct PendingOpenedFile(Mutex<Option<OpenedFilePayload>>);
+
+impl PendingOpenedFile {
+    fn take(&self) -> Option<OpenedFilePayload> {
+        self.0.lock().ok()?.take()
+    }
+}
+
+fn navigation_allowed(url: &tauri::Url, dev: bool) -> bool {
+    match url.scheme() {
+        "tauri" | "asset" => true,
+        "about" => url.as_str() == "about:blank",
+        "http" | "https" => dev && matches!(url.host_str(), Some("localhost" | "127.0.0.1")),
+        _ => false,
+    }
+}
 
 const IGNORED_DIRS: &[&str] = &[".git", "node_modules", "dist", "target", ".next"];
 const ALLOWED_IMAGE_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff", "tif"];
@@ -98,6 +113,8 @@ fn is_markdown_ext(path: &Path) -> bool {
 const MAX_BYTES: u64 = 10 * 1024 * 1024;
 const MAX_DEPTH: usize = 12;
 const MAX_FILES: usize = 2000;
+const MAX_ENTRIES: usize = 10_000;
+const MAX_SEARCH_BYTES: u64 = 100 * 1024 * 1024;
 
 #[derive(Default)]
 struct AuthorizedState {
@@ -238,6 +255,11 @@ fn check_size(size: u64, kind: &str) -> Result<(), String> {
 }
 
 fn read_limited(path: &Path, kind: &str) -> Result<Vec<u8>, String> {
+    let mut remaining = MAX_BYTES + 1;
+    read_with_budget(path, kind, &mut remaining)
+}
+
+fn read_with_budget(path: &Path, kind: &str, remaining: &mut u64) -> Result<Vec<u8>, String> {
     let file = file_options()
         .read(true)
         .open(path)
@@ -249,11 +271,21 @@ fn read_limited(path: &Path, kind: &str) -> Result<Vec<u8>, String> {
         return Err("僅能讀取一般檔案".into());
     }
     check_size(meta.len(), kind)?;
+    if meta.len() > *remaining {
+        return Err("檔案超過本次搜尋剩餘可讀取的大小".into());
+    }
     let mut bytes = Vec::with_capacity(meta.len() as usize);
-    file.take(MAX_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| format!("讀取{kind}失敗：{e}"))?;
+    // 限制實際讀取量，部分讀取後失敗或 UTF-8 解碼失敗也要計入。
+    let mut reader = file.take((*remaining).min(MAX_BYTES + 1));
+    let result = reader.read_to_end(&mut bytes);
+    *remaining -= bytes.len() as u64;
+    result.map_err(|e| format!("讀取{kind}失敗：{e}"))?;
     check_size(bytes.len() as u64, kind)?;
+    if reader.limit() == 0
+        && reader.get_ref().metadata().map(|m| m.len()).ok() != Some(bytes.len() as u64)
+    {
+        return Err("讀取期間檔案大小已變更".into());
+    }
     Ok(bytes)
 }
 
@@ -301,6 +333,18 @@ fn dialog_path(selection: FilePath) -> Result<PathBuf, String> {
     selection
         .into_path()
         .map_err(|e| format!("無法取得本機路徑：{e}"))
+}
+
+#[tauri::command]
+async fn confirm_discard_unsaved(app: tauri::AppHandle) -> bool {
+    app.dialog()
+        .message("目前筆記尚有未儲存的變更，確定要捨棄並繼續嗎？")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "捨棄變更".into(),
+            "取消".into(),
+        ))
+        .blocking_show()
 }
 
 #[tauri::command]
@@ -358,22 +402,34 @@ async fn open_workspace_dialog(
     Ok(Some(name))
 }
 
-fn collect_markdown_files(
+fn collect_markdown_files(root: &Path) -> Vec<WorkspaceFileDto> {
+    let mut files = Vec::new();
+    let mut remaining = MAX_ENTRIES;
+    walk_markdown_files(root, root, 0, &mut files, &mut remaining);
+    files
+}
+
+fn walk_markdown_files(
     root: &Path,
     current: &Path,
     depth: usize,
     out: &mut Vec<WorkspaceFileDto>,
+    remaining: &mut usize,
 ) {
-    if depth > MAX_DEPTH || out.len() >= MAX_FILES || check_directory(current).is_err() {
+    if *remaining == 0
+        || depth > MAX_DEPTH
+        || out.len() >= MAX_FILES
+        || check_directory(current).is_err()
+    {
         return;
     }
-    let Ok(entries) = std::fs::read_dir(current) else {
+    let Ok(mut entries) = fs::read_dir(current) else {
         return;
     };
-    for entry in entries.flatten() {
-        if out.len() >= MAX_FILES {
-            break;
-        }
+    while *remaining > 0 && out.len() < MAX_FILES {
+        let Some(entry) = entries.next() else { break };
+        *remaining -= 1;
+        let Ok(entry) = entry else { continue };
         let Ok(kind) = entry.file_type() else {
             continue;
         };
@@ -386,7 +442,7 @@ fn collect_markdown_files(
             if IGNORED_DIRS.contains(&file_name.as_str()) {
                 continue;
             }
-            collect_markdown_files(root, &path, depth + 1, out);
+            walk_markdown_files(root, &path, depth + 1, out, remaining);
         } else if kind.is_file() && is_markdown_ext(&path) {
             if let Ok(rel) = path.strip_prefix(root) {
                 let rel_str = rel
@@ -406,7 +462,7 @@ fn collect_markdown_files(
 
 #[tauri::command]
 fn take_pending_open_file(state: State<'_, PendingOpenedFile>) -> Option<OpenedFilePayload> {
-    state.0.lock().ok().and_then(|mut guard| guard.take())
+    state.take()
 }
 
 #[tauri::command]
@@ -425,9 +481,7 @@ fn list_markdown_files(
     root: PathBuf,
 ) -> Result<Vec<WorkspaceFileDto>, String> {
     scope.workspace(&root)?;
-    let mut files = Vec::new();
-    collect_markdown_files(&root, &root, 0, &mut files);
-    Ok(files)
+    Ok(collect_markdown_files(&root))
 }
 
 #[tauri::command]
@@ -488,21 +542,35 @@ fn search_markdown_files(
     if q.is_empty() || limit == 0 {
         return Ok(Vec::new());
     }
-    let mut files = Vec::new();
-    collect_markdown_files(&root, &root, 0, &mut files);
+    let files = collect_markdown_files(&root);
+    Ok(search_files(&scope, files, &q, limit, MAX_SEARCH_BYTES))
+}
 
+fn search_files(
+    scope: &AuthorizedScope,
+    files: Vec<WorkspaceFileDto>,
+    q: &str,
+    limit: usize,
+    mut remaining: u64,
+) -> Vec<SearchResultDto> {
     let mut results = Vec::new();
     'outer: for file in files {
+        if remaining == 0 {
+            break;
+        }
         let path = Path::new(&file.path);
         if scope.markdown(path).is_err() {
             continue;
         }
-        let Ok(OpenedFilePayload { content, .. }) = load_markdown_file(path) else {
+        let Ok(bytes) = read_with_budget(path, "Markdown 檔案", &mut remaining) else {
+            continue;
+        };
+        let Ok(content) = String::from_utf8(bytes) else {
             continue;
         };
         let mut per_file = 0usize;
         for (idx, line) in content.lines().enumerate() {
-            if line.to_lowercase().contains(&q) {
+            if line.to_lowercase().contains(q) {
                 let snippet: String = line.trim().chars().take(120).collect();
                 results.push(SearchResultDto {
                     name: file.name.clone(),
@@ -521,7 +589,7 @@ fn search_markdown_files(
             }
         }
     }
-    Ok(results)
+    results
 }
 
 #[tauri::command]
@@ -567,9 +635,17 @@ pub fn run() {
     let app = tauri::Builder::default()
         .manage(PendingOpenedFile::default())
         .manage(AuthorizedScope::default())
+        .plugin(
+            tauri::plugin::Builder::<_, ()>::new("navigation")
+                .on_navigation(|_, url| {
+                    navigation_allowed(url, cfg!(debug_assertions) && tauri::is_dev())
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![
+            confirm_discard_unsaved,
             open_markdown_dialog,
             save_markdown_dialog,
             open_workspace_dialog,
@@ -607,9 +683,9 @@ pub fn run() {
                 }
             };
             if let Ok(mut guard) = app_handle.state::<PendingOpenedFile>().0.lock() {
-                *guard = Some(payload.clone());
+                *guard = Some(payload);
             }
-            let _ = app_handle.emit_to("main", "open-file", payload);
+            let _ = app_handle.emit_to("main", "open-file", ());
             if let Some(window) = app_handle.get_webview_window("main") {
                 let _ = window.set_focus();
             }

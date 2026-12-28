@@ -11,6 +11,7 @@ import { renderMarkdown } from './core/markdown';
 import type { FlatFileEntry } from './core/fileTree';
 import { buildStandaloneHtml, downloadTextFile } from './core/exportHtml';
 import {
+  checkInlineImageSize,
   createDocumentId,
   createStorageAdapter,
   type MarkdownDocument,
@@ -31,12 +32,17 @@ function loadInitialTheme(): ThemeMode {
 
 export function App() {
   const adapter = useMemo(() => createStorageAdapter(), []);
-  const [doc, setDoc] = useState<MarkdownDocument>({
-    id: 'welcome',
-    name: 'welcome.md',
-    content: WELCOME_MARKDOWN,
+  const [note, setNote] = useState<{ doc: MarkdownDocument; isDirty: boolean }>({
+    doc: { id: 'welcome', name: 'welcome.md', content: WELCOME_MARKDOWN },
+    isDirty: false,
   });
-  const [isDirty, setIsDirty] = useState(false);
+  const { doc, isDirty } = note;
+  // 非同步作業完成時須能讀到最新編輯，包括 React 尚未重新渲染的變更。
+  const noteRef = useRef(note);
+  const updateNote = useCallback((next: MarkdownDocument, dirty = false) => {
+    noteRef.current = { doc: next, isDirty: dirty };
+    setNote(noteRef.current);
+  }, []);
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [theme, setTheme] = useState<ThemeMode>(loadInitialTheme);
   const [folder, setFolder] = useState<WorkspaceFolder | null>(null);
@@ -77,35 +83,24 @@ export function App() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isDirty]);
 
-  const confirmDiscardIfDirty = useCallback(() => {
-    if (!isDirty) return true;
-    return window.confirm('目前筆記尚有未儲存的變更，確定要捨棄並繼續嗎？');
-  }, [isDirty]);
-
-  const confirmDiscardRef = useRef(confirmDiscardIfDirty);
-  confirmDiscardRef.current = confirmDiscardIfDirty;
+  const confirmDiscardIfDirty = useCallback(async () => {
+    const current = noteRef.current;
+    if (!current.isDirty) return true;
+    try {
+      return (await adapter.confirmDiscard()) && noteRef.current === current;
+    } catch (err) {
+      setStatusMessage(`無法確認捨棄變更：${err instanceof Error ? err.message : String(err)}`);
+      return false;
+    }
+  }, [adapter]);
 
   useEffect(() => {
     if (adapter.kind !== 'tauri') return;
 
     let cancelled = false;
     let unlisten: (() => void) | undefined;
-
-    const applyOpenedFile = (payload: {
-      path: string;
-      name: string;
-      content: string;
-    }) => {
-      if (cancelled) return;
-      if (!confirmDiscardRef.current()) return;
-      setDoc({
-        id: createDocumentId(),
-        name: payload.name,
-        content: payload.content,
-        path: payload.path,
-      });
-      setIsDirty(false);
-      setStatusMessage(`已開啟 ${payload.name}`);
+    const reportError = (err: unknown) => {
+      if (!cancelled) setStatusMessage(`開啟失敗：${err instanceof Error ? err.message : String(err)}`);
     };
 
     void (async () => {
@@ -115,88 +110,84 @@ export function App() {
       ]);
       if (cancelled) return;
 
-      const pending = await invoke<{
-        path: string;
-        name: string;
-        content: string;
-      } | null>('take_pending_open_file');
-      if (pending) {
-        applyOpenedFile(pending);
-      }
+      const takePending = async () => {
+        if (cancelled) return;
+        const pending = await invoke<Pick<MarkdownDocument, 'name' | 'path' | 'content'> | null>(
+          'take_pending_open_file',
+        );
+        if (!pending || cancelled) return;
+        if (!(await confirmDiscardIfDirty()) || cancelled) return;
+        updateNote({ ...pending, id: createDocumentId() });
+        setStatusMessage(`已開啟 ${pending.name}`);
+      };
 
-      unlisten = await listen<{
-        path: string;
-        name: string;
-        content: string;
-      }>('open-file', (event) => {
-        applyOpenedFile(event.payload);
+      // 先監聽再取啟動時的檔案，避免兩者之間漏接 Finder 通知。
+      unlisten = await listen('open-file', () => {
+        void takePending().catch(reportError);
       }, { target: 'main' });
-    })();
+      if (cancelled) {
+        unlisten();
+        return;
+      }
+      await takePending();
+    })().catch(reportError);
 
     return () => {
       cancelled = true;
       unlisten?.();
     };
-  }, [adapter.kind]);
+  }, [adapter.kind, confirmDiscardIfDirty, updateNote]);
 
   const handleChange = useCallback((nextContent: string) => {
-    setDoc((prev) => ({ ...prev, content: nextContent }));
-    setIsDirty(true);
-  }, []);
+    updateNote({ ...noteRef.current.doc, content: nextContent }, true);
+  }, [updateNote]);
 
-  const handleNew = useCallback(() => {
-    if (!confirmDiscardIfDirty()) return;
-    setDoc({
+  const handleNew = useCallback(async () => {
+    if (!(await confirmDiscardIfDirty())) return;
+    updateNote({
       id: createDocumentId(),
       name: 'untitled.md',
       content: '# 新筆記\n\n',
     });
-    setIsDirty(false);
     setStatusMessage('已建立新筆記');
-  }, [confirmDiscardIfDirty]);
+  }, [confirmDiscardIfDirty, updateNote]);
 
   const handleOpen = useCallback(async () => {
-    if (!confirmDiscardIfDirty()) return;
+    if (!(await confirmDiscardIfDirty())) return;
+    const beforeOpen = noteRef.current;
     try {
       const opened = await adapter.openFile();
-      if (!opened) return;
-      setDoc(opened);
-      setIsDirty(false);
+      if (!opened || beforeOpen !== noteRef.current) return;
+      updateNote(opened);
       setStatusMessage(`已開啟 ${opened.name}`);
     } catch (err) {
       setStatusMessage(`開啟失敗：${err instanceof Error ? err.message : String(err)}`);
     }
-  }, [adapter, confirmDiscardIfDirty]);
+  }, [adapter, confirmDiscardIfDirty, updateNote]);
 
-  const handleSave = useCallback(async () => {
+  const saveNote = useCallback(async (saveAs: boolean) => {
+    const snapshot = noteRef.current.doc;
+    const { id: snapshotId, content: snapshotContent } = snapshot;
     try {
-      const saved = await adapter.saveFile(doc);
+      const saved = saveAs ? await adapter.saveFileAs(snapshot) : await adapter.saveFile(snapshot);
+      const current = noteRef.current.doc;
+      if (current.id !== snapshotId) return;
       if (!saved) {
         setStatusMessage('已取消儲存');
         return;
       }
-      setDoc(saved);
-      setIsDirty(false);
-      setStatusMessage(`已儲存 ${saved.name}`);
+      const changed = current.content !== snapshotContent;
+      updateNote({ ...current, name: saved.name, path: saved.path, handle: saved.handle }, changed);
+      const message = saveAs ? `已另存為 ${saved.name}` : `已儲存 ${saved.name}`;
+      setStatusMessage(changed ? `${message}，仍有未儲存的變更` : message);
     } catch (err) {
-      setStatusMessage(`儲存失敗：${err instanceof Error ? err.message : String(err)}`);
+      if (noteRef.current.doc.id !== snapshotId) return;
+      setStatusMessage(`${saveAs ? '另存' : '儲存'}失敗：${err instanceof Error ? err.message : String(err)}`);
     }
-  }, [adapter, doc]);
+  }, [adapter, updateNote]);
 
-  const handleSaveAs = useCallback(async () => {
-    try {
-      const saved = await adapter.saveFileAs(doc);
-      if (!saved) {
-        setStatusMessage('已取消儲存');
-        return;
-      }
-      setDoc(saved);
-      setIsDirty(false);
-      setStatusMessage(`已另存為 ${saved.name}`);
-    } catch (err) {
-      setStatusMessage(`另存失敗：${err instanceof Error ? err.message : String(err)}`);
-    }
-  }, [adapter, doc]);
+  const handleSave = useCallback(() => saveNote(false), [saveNote]);
+  const handleSaveAs = useCallback(() => saveNote(true), [saveNote]);
 
   const handleOpenFolder = useCallback(async () => {
     try {
@@ -223,34 +214,36 @@ export function App() {
 
   const handleSelectWorkspaceFile = useCallback(
     async (file: FlatFileEntry) => {
-      if (!confirmDiscardIfDirty()) return;
+      if (!(await confirmDiscardIfDirty())) return;
       try {
+        const beforeOpen = noteRef.current;
         const opened = await adapter.readWorkspaceFile(file);
-        setDoc(opened);
-        setIsDirty(false);
+        if (beforeOpen !== noteRef.current) return;
+        updateNote(opened);
         setStatusMessage(`已開啟 ${file.relativePath}`);
       } catch (err) {
         setStatusMessage(`開啟失敗：${err instanceof Error ? err.message : String(err)}`);
       }
     },
-    [adapter, confirmDiscardIfDirty],
+    [adapter, confirmDiscardIfDirty, updateNote],
   );
 
   const handleCreateWorkspaceFile = useCallback(async () => {
     if (!folder) return;
-    if (!confirmDiscardIfDirty()) return;
+    if (!(await confirmDiscardIfDirty())) return;
     const filename = window.prompt('請輸入新筆記檔名（會自動補上 .md）：', 'note.md');
     if (!filename) return;
     try {
+      const beforeCreate = noteRef.current;
       const result = await adapter.createWorkspaceFile(folder, filename);
       setFolder(result.folder);
-      setDoc(result.doc);
-      setIsDirty(false);
+      if (beforeCreate !== noteRef.current) return;
+      updateNote(result.doc);
       setStatusMessage(`已建立 ${result.doc.name}`);
     } catch (err) {
       setStatusMessage(`建立失敗：${err instanceof Error ? err.message : String(err)}`);
     }
-  }, [adapter, confirmDiscardIfDirty, folder]);
+  }, [adapter, confirmDiscardIfDirty, folder, updateNote]);
 
   const handleImageFiles = useCallback(
     async (files: File[]) => {
@@ -259,12 +252,18 @@ export function App() {
       try {
         const snippets: string[] = [];
         let savedCount = 0;
+        let inlineBytes: number | undefined;
         for (const file of files) {
           const result = await adapter.saveImageAsset(doc, file);
+          if (editorViewRef.current !== view || noteRef.current.doc.id !== doc.id) return;
+          if (result.savedToDisk) {
+            savedCount += 1;
+          } else {
+            // 逐張累計並重讀目前內容，超限時立即停止，整批都不插入。
+            inlineBytes = checkInlineImageSize(view.state.doc.toString(), result.markdown, inlineBytes);
+          }
           snippets.push(result.markdown);
-          if (result.savedToDisk) savedCount += 1;
         }
-        if (editorViewRef.current !== view) return;
         const insertText = `\n${snippets.join('\n')}\n`;
         const { from, to } = view.state.selection.main;
         view.dispatch({
@@ -272,11 +271,10 @@ export function App() {
           selection: { anchor: from + insertText.length },
         });
         view.focus();
-        setIsDirty(true);
         setStatusMessage(
           savedCount > 0
             ? `已儲存 ${savedCount} 張圖片至 assets/ 並插入連結`
-            : `已內嵌 ${files.length} 張圖片預覽（先儲存 .md 可改存至 assets/）`,
+            : `已內嵌 ${files.length} 張圖片預覽（桌面版先儲存 .md 可改存至 assets/）`,
         );
       } catch (err) {
         setStatusMessage(`插入圖片失敗：${err instanceof Error ? err.message : String(err)}`);

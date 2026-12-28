@@ -81,6 +81,14 @@ describe('renderMarkdown', () => {
     expect(html).toContain('🚀');
   });
 
+  it('移除筆記中的 style 標籤，保留 KaTeX 所需的行內樣式', () => {
+    const html = renderMarkdown('段落\n\n<style>.toolbar { display: none }</style>\n\n公式 $x^2$');
+    const body = new DOMParser().parseFromString(html, 'text/html');
+    expect(body.querySelector('style')).toBeNull();
+    expect(html).not.toContain('.toolbar');
+    expect(body.querySelector('.katex [style]')).not.toBeNull();
+  });
+
   it('會透過 DOMPurify 過濾 XSS 腳本與危險事件屬性', () => {
     const md = '安全文字\n\n<script>alert("xss")</script>\n<img src="x" onerror="alert(1)" />';
     const html = renderMarkdown(md);

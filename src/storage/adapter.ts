@@ -22,6 +22,7 @@ export interface WorkspaceFolder {
 
 export interface StorageAdapter {
   readonly kind: 'browser' | 'tauri';
+  confirmDiscard(): Promise<boolean>;
   openFile(): Promise<MarkdownDocument | null>;
   saveFile(doc: MarkdownDocument): Promise<MarkdownDocument | null>;
   saveFileAs(doc: MarkdownDocument): Promise<MarkdownDocument | null>;
@@ -40,13 +41,32 @@ export interface StorageAdapter {
   resolveImageSrc(doc: MarkdownDocument, relativeSrc: string): Promise<string | null>;
 }
 
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
+const MAX_MARKDOWN_BYTES = 10 * 1024 * 1024;
+const INLINE_SIZE_ERROR = '內嵌圖片後筆記會超過 10 MB。請先在桌面版儲存 .md 再貼上，圖片會改存至 assets/。';
+
+// 插入時整批開頭有一個換行，每張圖片語法後各有一個換行。
+export function checkInlineImageSize(content: string, markdown: string, previousBytes = 1): number {
+  const encoder = new TextEncoder();
+  const insertionBytes = previousBytes + encoder.encode(markdown).byteLength + 1;
+  if (encoder.encode(content).byteLength + insertionBytes > MAX_MARKDOWN_BYTES) {
+    throw new Error(INLINE_SIZE_ERROR);
+  }
+  return insertionBytes;
+}
+
+async function embedImage(doc: MarkdownDocument, file: File) {
+  // Base64 本身已超過上限時，避免先把整張圖片讀進記憶體。
+  if (Math.ceil(file.size / 3) * 4 > MAX_MARKDOWN_BYTES) throw new Error(INLINE_SIZE_ERROR);
+  const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ''));
     reader.onerror = () => reject(new Error('讀取圖片失敗'));
     reader.readAsDataURL(file);
   });
+  const alt = file.name.replace(/\.[^.]+$/, '') || 'image';
+  const markdown = buildImageMarkdown(alt, dataUrl);
+  checkInlineImageSize(doc.content, markdown);
+  return { markdown, savedToDisk: false };
 }
 
 const IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'target', '.next']);
@@ -129,6 +149,10 @@ async function scanDirectoryHandle(
  */
 export class BrowserStorageAdapter implements StorageAdapter {
   readonly kind = 'browser' as const;
+
+  async confirmDiscard(): Promise<boolean> {
+    return window.confirm('目前筆記尚有未儲存的變更，確定要捨棄並繼續嗎？');
+  }
 
   async openFile(): Promise<MarkdownDocument | null> {
     if (hasFileSystemAccess()) {
@@ -285,6 +309,12 @@ export class BrowserStorageAdapter implements StorageAdapter {
       throw new Error('尚未開啟資料夾');
     }
     const finalName = normalizeNewFilename(filename);
+    try {
+      await folder.dirHandle.getFileHandle(finalName, { create: false });
+      throw new Error('同名檔案已存在，請更換檔名');
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === 'NotFoundError')) throw err;
+    }
     const fileHandle = await folder.dirHandle.getFileHandle(finalName, {
       create: true,
     });
@@ -328,15 +358,10 @@ export class BrowserStorageAdapter implements StorageAdapter {
   }
 
   async saveImageAsset(
-    _doc: MarkdownDocument,
+    doc: MarkdownDocument,
     file: File,
   ): Promise<{ markdown: string; savedToDisk: boolean }> {
-    const dataUrl = await readFileAsDataUrl(file);
-    const alt = file.name.replace(/\.[^.]+$/, '') || 'image';
-    return {
-      markdown: buildImageMarkdown(alt, dataUrl),
-      savedToDisk: false,
-    };
+    return embedImage(doc, file);
   }
 
   async resolveImageSrc(): Promise<string | null> {
@@ -349,6 +374,11 @@ export class BrowserStorageAdapter implements StorageAdapter {
  */
 export class TauriStorageAdapter implements StorageAdapter {
   readonly kind = 'tauri' as const;
+
+  async confirmDiscard(): Promise<boolean> {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return invoke<boolean>('confirm_discard_unsaved');
+  }
 
   async openFile(): Promise<MarkdownDocument | null> {
     const { invoke } = await import('@tauri-apps/api/core');
@@ -500,18 +530,11 @@ export class TauriStorageAdapter implements StorageAdapter {
     doc: MarkdownDocument,
     file: File,
   ): Promise<{ markdown: string; savedToDisk: boolean }> {
+    if (!doc.path) return embedImage(doc, file);
     if (file.size > 10 * 1024 * 1024) {
       throw new Error('圖片大小不可超過 10 MB');
     }
     const alt = file.name.replace(/\.[^.]+$/, '') || 'image';
-    if (!doc.path) {
-      const dataUrl = await readFileAsDataUrl(file);
-      return {
-        markdown: buildImageMarkdown(alt, dataUrl),
-        savedToDisk: false,
-      };
-    }
-
     const filename = buildAssetFilename(file.name, file.type);
     const buffer = await file.arrayBuffer();
     const bytes = Array.from(new Uint8Array(buffer));

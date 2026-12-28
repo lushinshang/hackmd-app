@@ -275,6 +275,7 @@ button.active-subtle {
 }
 
 .preview-pane {
+  contain: paint;
   position: relative;
   width: 100%;
   height: 100%;

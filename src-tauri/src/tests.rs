@@ -102,8 +102,7 @@ fn symlinks_are_skipped_even_when_dangling_or_replacing_an_authorized_path() {
             .image_path(&doc, Path::new("assets/a.png"), create)
             .is_err());
     }
-    let mut files = Vec::new();
-    collect_markdown_files(&root, &root, 0, &mut files);
+    let files = collect_markdown_files(&root);
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].name, "note.md");
     fs::rename(&root, dir.0.join("moved")).unwrap();
@@ -137,12 +136,97 @@ fn scan_limits_apply_to_the_whole_tree() {
     fs::create_dir_all(nested.join("deep")).unwrap();
     fs::write(nested.join("ok.md"), "").unwrap();
     fs::write(nested.join("deep/skip.md"), "").unwrap();
-    let mut files = Vec::new();
-    collect_markdown_files(&dir.0, &dir.0, 0, &mut files);
+    let mut files = collect_markdown_files(&dir.0);
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].name, "ok.md");
     files.resize(MAX_FILES - 1, files[0].clone());
     fs::write(dir.0.join("another.md"), "").unwrap();
-    collect_markdown_files(&dir.0, &dir.0, 0, &mut files);
+    let mut remaining = MAX_ENTRIES;
+    walk_markdown_files(&dir.0, &dir.0, 0, &mut files, &mut remaining);
     assert_eq!(files.len(), MAX_FILES);
+}
+
+#[test]
+fn navigation_is_limited_to_app_and_dev_origins() {
+    for raw in [
+        "tauri://localhost/index.html#章節",
+        "asset://localhost/a.png",
+        "about:blank",
+    ] {
+        assert!(navigation_allowed(&raw.parse().unwrap(), false), "{raw}");
+    }
+    for raw in ["http://localhost:5173", "https://127.0.0.1:5173/"] {
+        let url = raw.parse().unwrap();
+        assert!(navigation_allowed(&url, true));
+        assert!(!navigation_allowed(&url, false));
+    }
+    for raw in [
+        "https://example.org/",
+        "http://localhost.example.org/",
+        "http://127.0.0.1@example.org/",
+        "file:///note.md",
+        "about:srcdoc",
+        "data:text/plain,hi",
+    ] {
+        assert!(!navigation_allowed(&raw.parse().unwrap(), true), "{raw}");
+    }
+}
+
+#[test]
+fn csp_does_not_allow_plain_http_images() {
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    let csp = config["app"]["security"]["csp"].as_str().unwrap();
+    let images = csp
+        .split(';')
+        .map(str::trim)
+        .find(|s| s.starts_with("img-src "))
+        .unwrap();
+    assert_eq!(images, "img-src 'self' data: blob: https:");
+}
+
+#[test]
+fn pending_file_is_consumed_once() {
+    let pending = PendingOpenedFile::default();
+    *pending.0.lock().unwrap() = Some(OpenedFilePayload {
+        path: "/notes/n.md".into(),
+        name: "n.md".into(),
+        content: "新內容".into(),
+    });
+    assert_eq!(pending.take().unwrap().content, "新內容");
+    assert!(pending.take().is_none());
+}
+
+#[test]
+fn entry_budget_counts_directories_and_non_markdown_files_across_subtrees() {
+    let dir = TestDir::new();
+    for name in ["one", "two"] {
+        let sub = dir.0.join(name);
+        fs::create_dir(&sub).unwrap();
+        fs::write(sub.join("a.png"), "").unwrap();
+        fs::write(sub.join("b.md"), "").unwrap();
+    }
+    let mut remaining = 4;
+    let mut files = Vec::new();
+    walk_markdown_files(&dir.0, &dir.0, 0, &mut files, &mut remaining);
+    assert_eq!(remaining, 0);
+    assert_eq!(files.len(), 1);
+    assert_eq!(collect_markdown_files(&dir.0).len(), 2);
+}
+
+#[test]
+fn search_charges_actual_bytes_even_for_invalid_utf8_and_skips_oversized_files() {
+    let dir = TestDir::new();
+    let scope = AuthorizedScope::default();
+    scope.state().unwrap().roots.insert(dir.0.clone());
+    fs::write(dir.0.join("a.md"), [0xff, 0xff]).unwrap();
+    fs::write(dir.0.join("b.md"), "筆記").unwrap();
+    fs::write(dir.0.join("c.md"), "筆").unwrap();
+    let mut files = collect_markdown_files(&dir.0);
+    files.sort_by(|a, b| a.name.cmp(&b.name));
+    assert!(search_files(&scope, files.clone(), "筆", 50, 4).is_empty());
+    let hits = search_files(&scope, files.clone(), "筆", 50, 5);
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].name, "c.md");
+    assert_eq!(search_files(&scope, files, "筆", 50, 11).len(), 2);
 }

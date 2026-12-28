@@ -330,6 +330,7 @@ export function renderMarkdown(source: string): string {
   const fullHtml = renderFrontmatterCard(meta) + withToc;
 
   return DOMPurify.sanitize(fullHtml, {
+    FORBID_TAGS: ['style'],
     ADD_TAGS: [
       'math',
       'semantics',

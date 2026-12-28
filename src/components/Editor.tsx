@@ -23,12 +23,14 @@ import {
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
 import { oneDark } from '@codemirror/theme-one-dark';
+import { isSupportedImageFile } from '../core/assets';
 
 interface EditorProps {
   value: string;
   theme: 'light' | 'dark';
   onChange: (nextValue: string) => void;
   onSave: () => void;
+  onImageFiles?: (files: File[]) => void;
   onViewReady?: (view: EditorView | null) => void;
   onScroll?: () => void;
 }
@@ -77,11 +79,41 @@ const darkBaseExtension = [
   }),
 ];
 
+function extractImageFiles(data: DataTransfer | null): File[] {
+  if (!data) return [];
+  const results: File[] = [];
+  const seen = new Set<string>();
+
+  const pushIfImage = (file: File | null) => {
+    if (!file) return;
+    if (!isSupportedImageFile(file.name, file.type) && !file.type.startsWith('image/')) {
+      return;
+    }
+    const key = `${file.name}:${file.size}:${file.type}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    results.push(file);
+  };
+
+  for (const file of Array.from(data.files ?? [])) {
+    pushIfImage(file);
+  }
+  if (results.length === 0) {
+    for (const item of Array.from(data.items ?? [])) {
+      if (item.kind === 'file' || item.type.startsWith('image/')) {
+        pushIfImage(item.getAsFile());
+      }
+    }
+  }
+  return results;
+}
+
 export function Editor({
   value,
   theme,
   onChange,
   onSave,
+  onImageFiles,
   onViewReady,
   onScroll,
 }: EditorProps) {
@@ -90,10 +122,12 @@ export function Editor({
   const themeCompartmentRef = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
   const onSaveRef = useRef(onSave);
+  const onImageFilesRef = useRef(onImageFiles);
   const onScrollRef = useRef(onScroll);
 
   onChangeRef.current = onChange;
   onSaveRef.current = onSave;
+  onImageFilesRef.current = onImageFiles;
   onScrollRef.current = onScroll;
 
   useEffect(() => {
@@ -152,10 +186,38 @@ export function Editor({
     onViewReady?.(view);
 
     const handleScroll = () => onScrollRef.current?.();
+    const handlePasteCapture = (event: ClipboardEvent) => {
+      const imageFiles = extractImageFiles(event.clipboardData);
+      if (imageFiles.length > 0 && onImageFilesRef.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        onImageFilesRef.current(imageFiles);
+      }
+    };
+    const handleDragOver = (event: DragEvent) => {
+      if (event.dataTransfer?.types?.includes('Files')) {
+        event.preventDefault();
+      }
+    };
+    const handleDropCapture = (event: DragEvent) => {
+      const imageFiles = extractImageFiles(event.dataTransfer);
+      if (imageFiles.length > 0 && onImageFilesRef.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        onImageFilesRef.current(imageFiles);
+      }
+    };
+
     view.scrollDOM.addEventListener('scroll', handleScroll, { passive: true });
+    view.dom.addEventListener('paste', handlePasteCapture, true);
+    view.dom.addEventListener('dragover', handleDragOver, true);
+    view.dom.addEventListener('drop', handleDropCapture, true);
 
     return () => {
       view.scrollDOM.removeEventListener('scroll', handleScroll);
+      view.dom.removeEventListener('paste', handlePasteCapture, true);
+      view.dom.removeEventListener('dragover', handleDragOver, true);
+      view.dom.removeEventListener('drop', handleDropCapture, true);
       onViewReady?.(null);
       view.destroy();
       viewRef.current = null;

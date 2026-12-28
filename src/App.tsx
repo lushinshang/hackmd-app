@@ -39,7 +39,7 @@ export function App() {
   const [folder, setFolder] = useState<WorkspaceFolder | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('就緒（Phase 3-2）');
+  const [statusMessage, setStatusMessage] = useState('就緒（Phase 3-3）');
 
   const editorViewRef = useRef<EditorView | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
@@ -240,6 +240,38 @@ export function App() {
     }
   }, [adapter, confirmDiscardIfDirty, folder]);
 
+  const handleImageFiles = useCallback(
+    async (files: File[]) => {
+      const view = editorViewRef.current;
+      if (!view) return;
+      try {
+        const snippets: string[] = [];
+        let savedCount = 0;
+        for (const file of files) {
+          const result = await adapter.saveImageAsset(doc, file);
+          snippets.push(result.markdown);
+          if (result.savedToDisk) savedCount += 1;
+        }
+        const insertText = `\n${snippets.join('\n')}\n`;
+        const { from, to } = view.state.selection.main;
+        view.dispatch({
+          changes: { from, to, insert: insertText },
+          selection: { anchor: from + insertText.length },
+        });
+        view.focus();
+        setIsDirty(true);
+        setStatusMessage(
+          savedCount > 0
+            ? `已儲存 ${savedCount} 張圖片至 assets/ 並插入連結`
+            : `已內嵌 ${files.length} 張圖片預覽（先儲存 .md 可改存至 assets/）`,
+        );
+      } catch (err) {
+        setStatusMessage(`插入圖片失敗：${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    [adapter, doc],
+  );
+
   const handleExportHtml = useCallback(() => {
     const bodyHtml =
       previewRef.current?.querySelector('.markdown-body')?.innerHTML ??
@@ -422,6 +454,7 @@ export function App() {
               theme={theme}
               onChange={handleChange}
               onSave={handleSave}
+              onImageFiles={(files) => void handleImageFiles(files)}
               onViewReady={(v) => {
                 editorViewRef.current = v;
               }}
@@ -436,6 +469,8 @@ export function App() {
           >
             <Preview
               source={doc.content}
+              doc={doc}
+              adapter={adapter}
               previewRef={previewRef}
               theme={theme}
               onScroll={handlePreviewScroll}

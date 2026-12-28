@@ -32,6 +32,55 @@ struct SearchResultDto {
 struct PendingOpenedFile(Mutex<Option<OpenedFilePayload>>);
 
 const IGNORED_DIRS: &[&str] = &[".git", "node_modules", "dist", "target", ".next"];
+const ALLOWED_IMAGE_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff", "tif"];
+
+fn is_image_ext(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| ALLOWED_IMAGE_EXTS.contains(&e.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
+fn image_mime_for_ext(path: &Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("png") => "image/png",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("gif") => "image/gif",
+        Some("bmp") => "image/bmp",
+        Some("tiff") | Some("tif") => "image/tiff",
+        _ => "application/octet-stream",
+    }
+}
+
+fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((input.len() + 2) / 3 * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((triple >> 6) & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(triple & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
 
 fn is_markdown_ext(path: &Path) -> bool {
     path.extension()
@@ -201,6 +250,56 @@ fn search_markdown_files(
     Ok(results)
 }
 
+#[tauri::command]
+fn save_image_asset(doc_path: String, filename: String, bytes: Vec<u8>) -> Result<String, String> {
+    let trimmed = filename.trim();
+    if trimmed.is_empty() || trimmed.contains('/') || trimmed.contains('\\') || trimmed.contains("..") {
+        return Err("圖片檔名不合法".to_string());
+    }
+    let name_path = Path::new(trimmed);
+    if !is_image_ext(name_path) {
+        return Err("不支援的圖片格式".to_string());
+    }
+    let doc = PathBuf::from(&doc_path);
+    let parent = doc
+        .parent()
+        .ok_or_else(|| "無法取得筆記所在資料夾".to_string())?;
+    let assets_dir = parent.join("assets");
+    std::fs::create_dir_all(&assets_dir).map_err(|e| format!("建立 assets 資料夾失敗：{e}"))?;
+    let target = assets_dir.join(trimmed);
+    std::fs::write(&target, bytes).map_err(|e| format!("寫入圖片失敗：{e}"))?;
+    Ok(format!("assets/{trimmed}"))
+}
+
+#[tauri::command]
+fn read_image_data_url(doc_path: String, relative_path: String) -> Result<String, String> {
+    let rel = relative_path.trim();
+    if rel.is_empty() || rel.contains("..") || rel.starts_with('/') || rel.starts_with('\\') {
+        return Err("不合法的圖片路徑".to_string());
+    }
+    let doc = PathBuf::from(&doc_path);
+    let parent = doc
+        .parent()
+        .ok_or_else(|| "無法取得筆記所在資料夾".to_string())?;
+    let clean_rel = rel.strip_prefix("./").unwrap_or(rel);
+    let target = parent.join(clean_rel);
+    if !is_image_ext(&target) {
+        return Err("不支援的圖片格式".to_string());
+    }
+    let canonical_parent = parent
+        .canonicalize()
+        .map_err(|e| format!("無法解析工作目錄：{e}"))?;
+    let canonical_target = target
+        .canonicalize()
+        .map_err(|e| format!("找不到圖片檔案：{e}"))?;
+    if !canonical_target.starts_with(&canonical_parent) {
+        return Err("圖片路徑超出筆記資料夾範圍".to_string());
+    }
+    let bytes = std::fs::read(&canonical_target).map_err(|e| format!("讀取圖片失敗：{e}"))?;
+    let mime = image_mime_for_ext(&canonical_target);
+    Ok(format!("data:{mime};base64,{}", encode_base64(&bytes)))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -213,7 +312,9 @@ pub fn run() {
             list_markdown_files,
             read_markdown_file,
             create_markdown_file,
-            search_markdown_files
+            search_markdown_files,
+            save_image_asset,
+            read_image_data_url
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

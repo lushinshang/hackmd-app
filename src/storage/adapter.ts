@@ -1,5 +1,9 @@
 import type { FlatFileEntry } from '../core/fileTree';
 import { findContentMatches, type SearchHit } from '../core/search';
+import {
+  buildAssetFilename,
+  buildImageMarkdown,
+} from '../core/assets';
 
 export interface MarkdownDocument {
   id: string;
@@ -29,6 +33,20 @@ export interface StorageAdapter {
     filename: string,
   ): Promise<{ doc: MarkdownDocument; folder: WorkspaceFolder }>;
   searchWorkspace(folder: WorkspaceFolder, query: string): Promise<SearchHit[]>;
+  saveImageAsset(
+    doc: MarkdownDocument,
+    file: File,
+  ): Promise<{ markdown: string; savedToDisk: boolean }>;
+  resolveImageSrc(doc: MarkdownDocument, relativeSrc: string): Promise<string | null>;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('讀取圖片失敗'));
+    reader.readAsDataURL(file);
+  });
 }
 
 const IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'target', '.next']);
@@ -309,6 +327,22 @@ export class BrowserStorageAdapter implements StorageAdapter {
     }
     return results.slice(0, 50);
   }
+
+  async saveImageAsset(
+    _doc: MarkdownDocument,
+    file: File,
+  ): Promise<{ markdown: string; savedToDisk: boolean }> {
+    const dataUrl = await readFileAsDataUrl(file);
+    const alt = file.name.replace(/\.[^.]+$/, '') || 'image';
+    return {
+      markdown: buildImageMarkdown(alt, dataUrl),
+      savedToDisk: false,
+    };
+  }
+
+  async resolveImageSrc(): Promise<string | null> {
+    return null;
+  }
 }
 
 /**
@@ -491,6 +525,50 @@ export class TauriStorageAdapter implements StorageAdapter {
         path: item.path,
       },
     }));
+  }
+
+  async saveImageAsset(
+    doc: MarkdownDocument,
+    file: File,
+  ): Promise<{ markdown: string; savedToDisk: boolean }> {
+    const alt = file.name.replace(/\.[^.]+$/, '') || 'image';
+    if (!doc.path) {
+      const dataUrl = await readFileAsDataUrl(file);
+      return {
+        markdown: buildImageMarkdown(alt, dataUrl),
+        savedToDisk: false,
+      };
+    }
+
+    const filename = buildAssetFilename(file.name, file.type);
+    const buffer = await file.arrayBuffer();
+    const bytes = Array.from(new Uint8Array(buffer));
+    const { invoke } = await import('@tauri-apps/api/core');
+    const relPath = await invoke<string>('save_image_asset', {
+      docPath: doc.path,
+      filename,
+      bytes,
+    });
+    return {
+      markdown: buildImageMarkdown(alt, relPath),
+      savedToDisk: true,
+    };
+  }
+
+  async resolveImageSrc(
+    doc: MarkdownDocument,
+    relativeSrc: string,
+  ): Promise<string | null> {
+    if (!doc.path) return null;
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      return await invoke<string>('read_image_data_url', {
+        docPath: doc.path,
+        relativePath: relativeSrc,
+      });
+    } catch {
+      return null;
+    }
   }
 }
 

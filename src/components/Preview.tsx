@@ -1,9 +1,13 @@
 import { useEffect, useMemo } from 'react';
 import mermaid from 'mermaid';
 import { renderMarkdown } from '../core/markdown';
+import { isRelativeLocalImageSrc } from '../core/assets';
+import type { MarkdownDocument, StorageAdapter } from '../storage/adapter';
 
 interface PreviewProps {
   source: string;
+  doc: MarkdownDocument;
+  adapter: StorageAdapter;
   previewRef: React.RefObject<HTMLDivElement>;
   theme: 'light' | 'dark';
   onScroll?: () => void;
@@ -11,8 +15,37 @@ interface PreviewProps {
 
 let renderSeq = 0;
 
-export function Preview({ source, previewRef, theme, onScroll }: PreviewProps) {
+export function Preview({
+  source,
+  doc,
+  adapter,
+  previewRef,
+  theme,
+  onScroll,
+}: PreviewProps) {
   const html = useMemo(() => renderMarkdown(source), [source]);
+
+  useEffect(() => {
+    const container = previewRef.current;
+    if (!container || !doc.path) return;
+
+    const images = Array.from(container.querySelectorAll<HTMLImageElement>('img[src]'));
+    let cancelled = false;
+
+    for (const img of images) {
+      const rawSrc = img.getAttribute('src') ?? '';
+      if (!isRelativeLocalImageSrc(rawSrc)) continue;
+      void adapter.resolveImageSrc(doc, rawSrc).then((dataUrl) => {
+        if (!cancelled && dataUrl) {
+          img.setAttribute('src', dataUrl);
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [adapter, doc, html, previewRef]);
 
   useEffect(() => {
     const container = previewRef.current;
@@ -58,7 +91,6 @@ export function Preview({ source, previewRef, theme, onScroll }: PreviewProps) {
             detail.textContent = msg;
             block.append(title, detail);
           }
-          // 清理 Mermaid 失敗時可能殘留在 body 的暫存錯誤節點
           const stale = document.getElementById(`d${id}`);
           stale?.remove();
         }

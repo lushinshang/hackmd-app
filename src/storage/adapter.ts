@@ -1,4 +1,5 @@
 import type { FlatFileEntry } from '../core/fileTree';
+import { findContentMatches, type SearchHit } from '../core/search';
 
 export interface MarkdownDocument {
   id: string;
@@ -27,6 +28,7 @@ export interface StorageAdapter {
     folder: WorkspaceFolder,
     filename: string,
   ): Promise<{ doc: MarkdownDocument; folder: WorkspaceFolder }>;
+  searchWorkspace(folder: WorkspaceFolder, query: string): Promise<SearchHit[]>;
 }
 
 const IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'target', '.next']);
@@ -286,6 +288,27 @@ export class BrowserStorageAdapter implements StorageAdapter {
       folder: updatedFolder,
     };
   }
+
+  async searchWorkspace(
+    folder: WorkspaceFolder,
+    query: string,
+  ): Promise<SearchHit[]> {
+    const q = query.trim();
+    if (!q) return [];
+    const results: SearchHit[] = [];
+    for (const file of folder.files) {
+      if (!file.handle) continue;
+      try {
+        const f = await file.handle.getFile();
+        const content = await f.text();
+        results.push(...findContentMatches(file, content, q, 3));
+        if (results.length >= 50) break;
+      } catch {
+        // 略過無法讀取的單一檔案
+      }
+    }
+    return results.slice(0, 50);
+  }
 }
 
 /**
@@ -433,6 +456,41 @@ export class TauriStorageAdapter implements StorageAdapter {
       },
       folder: updatedFolder,
     };
+  }
+
+  async searchWorkspace(
+    folder: WorkspaceFolder,
+    query: string,
+  ): Promise<SearchHit[]> {
+    if (!folder.rootPath || !query.trim()) return [];
+    const { invoke } = await import('@tauri-apps/api/core');
+    const raw = await invoke<
+      Array<{
+        name: string;
+        relativePath: string;
+        path: string;
+        line: number;
+        snippet: string;
+      }>
+    >('search_markdown_files', {
+      root: folder.rootPath,
+      query,
+      maxResults: 50,
+    });
+
+    return raw.map((item) => ({
+      name: item.name,
+      relativePath: item.relativePath,
+      path: item.path,
+      line: item.line,
+      snippet: item.snippet,
+      matchType: 'content',
+      entry: {
+        name: item.name,
+        relativePath: item.relativePath,
+        path: item.path,
+      },
+    }));
   }
 }
 

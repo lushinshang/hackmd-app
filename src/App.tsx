@@ -3,6 +3,7 @@ import type { EditorView } from '@codemirror/view';
 import { Editor } from './components/Editor';
 import { Preview } from './components/Preview';
 import { Sidebar } from './components/Sidebar';
+import { CommandPalette } from './components/CommandPalette';
 import { WELCOME_MARKDOWN } from './core/sample';
 import { renderMarkdown } from './core/markdown';
 import type { FlatFileEntry } from './core/fileTree';
@@ -37,7 +38,8 @@ export function App() {
   const [theme, setTheme] = useState<ThemeMode>(loadInitialTheme);
   const [folder, setFolder] = useState<WorkspaceFolder | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('就緒（Phase 3-1）');
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('就緒（Phase 3-2）');
 
   const editorViewRef = useRef<EditorView | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
@@ -48,6 +50,17 @@ export function App() {
     document.documentElement.dataset.theme = theme;
     window.localStorage.setItem(THEME_STORAGE_KEY, theme);
   }, [theme]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'p')) {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -323,6 +336,13 @@ export function App() {
           <button type="button" onClick={handleOpenFolder}>
             資料夾
           </button>
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            title="快速切換與全文搜尋（Cmd/Ctrl + K）"
+          >
+            搜尋
+          </button>
           <button type="button" onClick={handleNew}>
             新建
           </button>
@@ -430,6 +450,15 @@ export function App() {
           {lineCount} 行 · {charCount} 字元 · {theme === 'light' ? '淺色' : '深色'} · Adapter: {adapter.kind}
         </span>
       </footer>
+
+      <CommandPalette
+        open={paletteOpen}
+        folder={folder}
+        adapter={adapter}
+        onClose={() => setPaletteOpen(false)}
+        onOpenFolder={handleOpenFolder}
+        onSelectFile={handleSelectWorkspaceFile}
+      />
     </div>
   );
 }

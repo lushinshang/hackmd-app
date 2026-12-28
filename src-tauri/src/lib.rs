@@ -18,6 +18,16 @@ struct WorkspaceFileDto {
     path: String,
 }
 
+#[derive(Debug, Clone, Serialize)]
+struct SearchResultDto {
+    name: String,
+    #[serde(rename = "relativePath")]
+    relative_path: String,
+    path: String,
+    line: usize,
+    snippet: String,
+}
+
 #[derive(Default)]
 struct PendingOpenedFile(Mutex<Option<OpenedFilePayload>>);
 
@@ -144,6 +154,53 @@ fn create_markdown_file(root: String, filename: String) -> Result<OpenedFilePayl
     })
 }
 
+#[tauri::command]
+fn search_markdown_files(
+    root: String,
+    query: String,
+    max_results: Option<usize>,
+) -> Result<Vec<SearchResultDto>, String> {
+    let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return Ok(Vec::new());
+    }
+    let root_path = PathBuf::from(&root);
+    if !root_path.is_dir() {
+        return Err("工作區資料夾不存在".to_string());
+    }
+    let limit = max_results.unwrap_or(50).min(200);
+    let mut files = Vec::new();
+    collect_markdown_files(&root_path, &root_path, &mut files);
+
+    let mut results = Vec::new();
+    'outer: for file in files {
+        let Ok(content) = std::fs::read_to_string(&file.path) else {
+            continue;
+        };
+        let mut per_file = 0usize;
+        for (idx, line) in content.lines().enumerate() {
+            if line.to_lowercase().contains(&q) {
+                let snippet: String = line.trim().chars().take(120).collect();
+                results.push(SearchResultDto {
+                    name: file.name.clone(),
+                    relative_path: file.relative_path.clone(),
+                    path: file.path.clone(),
+                    line: idx + 1,
+                    snippet,
+                });
+                per_file += 1;
+                if results.len() >= limit {
+                    break 'outer;
+                }
+                if per_file >= 3 {
+                    break;
+                }
+            }
+        }
+    }
+    Ok(results)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -155,7 +212,8 @@ pub fn run() {
             save_markdown_file,
             list_markdown_files,
             read_markdown_file,
-            create_markdown_file
+            create_markdown_file,
+            search_markdown_files
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

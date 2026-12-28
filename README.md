@@ -89,6 +89,12 @@ hackmd-app/
         └── tests.rs            # Rust 資安與邊界單元測試
 ```
 
+## 目前本機狀態與環境還原
+
+- **日常使用**：已安裝至 `/Applications/HackMD Local.app`，並設為 macOS `.md` 預設開啟程式（離線獨立運作，不依賴 Docker 或 Rust）。
+- **環境清理**：開發與打包完成後，已清除本機過程產物（`src-tauri/target/`、`node_modules/`、`dist/`）、Docker 容器／映像檔與 Rust 工具鏈（`~/.rustup`、`~/.cargo`），共釋放約 5.0 GB 空間，專案本體僅約 3.1 MB。
+- **需要重新開發或重包 `.app` 時**：先執行 `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh` 裝回 Rust，再執行下方 Docker 與 Tauri 指令即可完整還原。
+
 ## 開發與打包指令
 
 ### 1. 在 Docker 內開發、測試與建置前端

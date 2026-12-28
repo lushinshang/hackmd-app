@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SDD｜HackMD Local 系統設計文件</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --code-bg: #020617;
+      --code-fg: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.75; }
+    .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .brand { font-weight: 700; color: var(--text); text-decoration: none; }
+    .nav { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 4px 10px; border-radius: 6px; }
+    .nav a:hover, .nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .theme-btn { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+    main { max-width: 900px; margin: 0 auto; padding: 28px 20px 64px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 20px; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    h2 { margin: 0 0 12px; font-size: 20px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    h3 { margin: 18px 0 8px; font-size: 16px; }
+    .subtitle { color: var(--muted); margin: 0; font-size: 14px; }
+    pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.55; }
+    code { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 0.9em; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); }
+    pre code { background: transparent; padding: 0; color: inherit; }
+    .flow { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 14px 0; }
+    .flow-node { border: 1px solid var(--border); background: var(--bg); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+    .flow-node strong { color: var(--accent); }
+    .flow-arrow { text-align: center; color: var(--muted); font-size: 14px; }
+    .item-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; background: var(--bg); margin-bottom: 10px; }
+    .item-card h3 { margin: 0 0 4px; font-size: 15px; }
+    .item-card p { margin: 0; font-size: 14px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">HackMD Local 文件中心</a>
+    <nav class="nav">
+      <a href="index.html">總覽</a>
+      <a href="prd.html">PRD</a>
+      <a class="active" href="sdd.html">SDD</a>
+      <a href="user-guide.html">操作手冊</a>
+      <a href="security-report.html">資安報告</a>
+      <button class="theme-btn" id="themeToggle" type="button">深色</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h1>系統設計文件（SDD）</h1>
+      <p class="subtitle">架構：Docker Core（Node 22 LTS + Vite + React + TypeScript） + Tauri v2 Desktop Shell（Rust + WKWebView）</p>
+    </section>
+
+    <section class="panel">
+      <h2>1. 整體架構切分：核心進容器、外殼留宿主機</h2>
+      <p>標準 Docker 在 Apple Silicon Mac 上運行 <code>linux/arm64</code> Linux 核心，無法直接編譯 Cocoa／WKWebView／Metal 與執行 <code>hdiutil</code>、<code>codesign</code>。因此本系統以 <code>StorageAdapter</code> 介面隔離核心與外殼：</p>
+      <div class="flow">
+        <div class="flow-node"><strong>原始碼（hackmd-app/）</strong><br/>React 18 + TypeScript + CodeMirror 6 + markdown-it</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node"><strong>Docker 開發容器（node:22-slim / linux-arm64）</strong><br/>Vite 熱重載（127.0.0.1:5175→5173）、Vitest（44/44）、正式建置輸出 <code>dist/</code></div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node"><strong>MacBook Pro 宿主機（Tauri v2 / Rust 1.101.0）</strong><br/>讀取 <code>dist/</code>、接上原生對話框／檔案系統授權／macOS 開檔事件</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node"><strong>產物</strong><br/><code>HackMD Local.app</code>（14.95 MB）與 <code>HackMD Local_0.2.0_aarch64.dmg</code></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>2. 核心模組職責</h2>
+      <div class="item-card">
+        <h3><code>src/storage/adapter.ts</code> — 儲存抽象層</h3>
+        <p>統一提供開檔、存檔、另存、開資料夾、重新整理、全文搜尋、存取圖片與捨棄確認（<code>confirmDiscard</code>）。執行期偵測 <code>window.__TAURI_INTERNALS__</code> 自動切換 <code>TauriStorageAdapter</code> 或 <code>BrowserStorageAdapter</code>。</p>
+      </div>
+      <div class="item-card">
+        <h3><code>src/core/markdown.ts</code> — Markdown 渲染管線</h3>
+        <p><code>extractFrontmatter()</code> → <code>markdown-it</code>（GFM、Task List、Anchor、Footnote、Emoji、<code>:::</code> Container、KaTeX、highlight.js、Mermaid 佔位）→ <code>[TOC]</code> 生成 → <code>DOMPurify.sanitize()</code>（禁止 <code>&lt;style&gt;</code>，保留 KaTeX 行內樣式與安全屬性）。</p>
+      </div>
+      <div class="item-card">
+        <h3><code>src/components/Editor.tsx</code> — CodeMirror 6 編輯器</h3>
+        <p>支援 Markdown 語法高亮、快捷鍵、深淺色主題 Compartment 熱切換；透過 <code>capture: true</code> 監聽 <code>paste</code> / <code>dragover</code> / <code>drop</code> 並統一使用 <code>isSupportedImageFile()</code> 白名單；依 <code>docId</code> 重建 <code>EditorState</code> 以隔離 undo/redo 歷史。</p>
+      </div>
+      <div class="item-card">
+        <h3><code>src/components/Preview.tsx</code> — 預覽與異步資產</h3>
+        <p>非同步渲染 Mermaid（<code>securityLevel: 'strict'</code>，解碼包在 <code>try/catch</code> 內做錯誤隔離），並將相對本機圖片路徑 <code>assets/...</code> 轉成離線 Base64 Data URL。容器加上 <code>contain: paint;</code> 防止樣式外溢。</p>
+      </div>
+      <div class="item-card">
+        <h3>工作區與檢視模式</h3>
+        <p><code>Sidebar.tsx</code>（+ <code>fileTree.ts</code>）提供自然排序樹狀目錄；<code>CommandPalette.tsx</code>（+ <code>search.ts</code>）提供 <code>Cmd+K/P</code> 檔名與全文搜尋；<code>SlideMode.tsx</code>（+ <code>slides.ts</code>）依 <code>---</code> 分頁；<code>BookMode.tsx</code>（+ <code>book.ts</code>）優先解析 <code>SUMMARY.md</code>。</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>3. Rust 後端與 <code>AuthorizedScope</code> 授權模型</h2>
+      <p>所有本機檔案操作均在 <code>src-tauri/src/lib.rs</code> 執行，前端無法繞過使用者選擇任意路徑：</p>
+      <pre><code>授權來源（唯二）：
+1. Rust 原生對話框（dialog_open_file / dialog_save_file / dialog_open_folder）
+2. macOS Finder 雙擊事件（RunEvent::Opened，禁止跟隨 symlink）
+
+↓ 寫入 Mutex&lt;AuthorizedState&gt;
+
+每次讀寫 / 掃描 / 搜尋 / 存圖 / 讀圖 Command：
+1. 檢查路徑存在性與副檔名白名單
+2. 禁止 symlink 逃逸（canonicalize 比對授權邊界）
+3. 檢查大小與資源上限（Markdown/圖片 10 MB、深度 12 層、2,000 檔、10,000 項目、搜尋累計 100 MB）
+4. 新建檔案與圖片使用 OpenOptions::new().write(true).create_new(true) 防覆寫</code></pre>
+      <h3>macOS 開檔事件流程（避免 reload 重播）</h3>
+      <div class="flow">
+        <div class="flow-node">Finder 雙擊 <code>note.md</code> → Rust <code>RunEvent::Opened</code>（<code>O_NOFOLLOW_ANY</code>）</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node">存入 <code>PendingOpenedFile</code> → <code>emit_to("main", "open-file", ())</code>（純通知、不帶內容）</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node">前端收到通知 → <code>await confirmDiscard()</code> → <code>invoke('take_pending_open_file')</code> 一次取走並清空</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>4. 資源上限與安全政策（CSP）</h2>
+      <ul>
+        <li><strong>Markdown 單檔讀寫上限</strong>：10 MB</li>
+        <li><strong>圖片單檔讀寫上限</strong>：10 MB（讀取前檢查 <code>metadata.len()</code>；未存檔內嵌 Base64 前檢查 UTF-8 總量 ≤ 10 MB）</li>
+        <li><strong>資料夾掃描上限</strong>：遞迴深度 12 層、最多 2,000 個 Markdown 檔、總走訪項目上限 10,000</li>
+        <li><strong>全文搜尋上限</strong>：每檔最多 3 筆、總結果 50 筆、累計讀取上限 100 MB</li>
+        <li><strong>Tauri CSP</strong>：明確設定 <code>script-src 'self'</code>、<code>img-src 'self' data: blob: https:</code>（移除明文 <code>http:</code>）、限制 <code>on_navigation</code> 僅允許 app 來源。</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>5. 存檔競態保護（Snapshot Guard）</h2>
+      <p>非同步存檔送出前捕捉 <code>snapshotId</code> 與 <code>snapshotContent</code>；完成後：</p>
+      <ul>
+        <li>僅當目前仍開啟同一個 <code>doc.id</code> 時才更新 <code>name</code>、<code>path</code>、<code>handle</code>。</li>
+        <li>僅當目前編輯區內容仍等於 <code>snapshotContent</code> 時才將 <code>isDirty</code> 設為 <code>false</code>，避免存檔途中繼續打字被誤清未存標記或被舊內容覆蓋。</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    const root = document.documentElement;
+    const btn = document.getElementById('themeToggle');
+    const saved = localStorage.getItem('docs-theme');
+    if (saved === 'dark' || saved === 'light') root.dataset.theme = saved;
+    const sync = () => { btn.textContent = root.dataset.theme === 'dark' ? '淺色' : '深色'; };
+    sync();
+    btn.addEventListener('click', () => {
+      root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('docs-theme', root.dataset.theme);
+      sync();
+    });
+  </script>
+</body>
+</html>

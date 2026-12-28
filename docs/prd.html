@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PRD｜HackMD Local 產品需求文件</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --ok: #34d399;
+      --ok-soft: rgba(16, 185, 129, 0.16);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.75; }
+    .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .brand { font-weight: 700; color: var(--text); text-decoration: none; }
+    .nav { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 4px 10px; border-radius: 6px; }
+    .nav a:hover, .nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .theme-btn { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+    main { max-width: 900px; margin: 0 auto; padding: 28px 20px 64px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 20px; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    h2 { margin: 0 0 12px; font-size: 20px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    h3 { margin: 18px 0 8px; font-size: 16px; }
+    p { margin: 8px 0; }
+    ul { margin: 8px 0; padding-left: 20px; }
+    li { margin: 4px 0; }
+    .subtitle { color: var(--muted); margin: 0; font-size: 14px; }
+    .card-list { display: grid; gap: 12px; }
+    .item-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; background: var(--bg); }
+    .item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+    .pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+    code { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 0.9em; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">HackMD Local 文件中心</a>
+    <nav class="nav">
+      <a href="index.html">總覽</a>
+      <a class="active" href="prd.html">PRD</a>
+      <a href="sdd.html">SDD</a>
+      <a href="user-guide.html">操作手冊</a>
+      <a href="security-report.html">資安報告</a>
+      <button class="theme-btn" id="themeToggle" type="button">深色</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h1>產品需求文件（PRD）</h1>
+      <p class="subtitle">產品名稱：HackMD Local · 版本：v0.2.0 · 日期：2026-12-28 · 定位：單人本機離線優先 Markdown 編輯器</p>
+    </section>
+
+    <section class="panel">
+      <h2>1. 背景與核心問題</h2>
+      <p>技術筆記與學習紀錄常需要像 HackMD 一樣好用的編輯體驗（即時雙欄預覽、Mermaid 圖表、KaTeX 公式、提示區塊、`[TOC]`、簡報與書本模式），但在處理本機檔案、機敏筆記或離線環境時，雲端平台存在以下限制：</p>
+      <ul>
+        <li>依賴網路與帳號，離線無法順暢寫作。</li>
+        <li>筆記存於雲端或專有資料庫，不利於直接用 Git、Finder 或其他工具備份管理。</li>
+        <li>Electron 桌面編輯器包體肥大（100–200+ MB）、記憶體佔用高。</li>
+        <li>希望開發環境乾淨隔離於 Docker 內，避免污染 MacBook Pro 宿主機。</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>2. 產品目標與決策</h2>
+      <div class="card-list">
+        <div class="item-card">
+          <div class="item-head"><strong>目標 1｜核心進容器，外殼留宿主機</strong><span class="pill">已確認（1B）</span></div>
+          <p>編輯器核心在 Docker（Node 22 LTS）開發與測試；MacBook Pro 宿主機以 Tauri v2 封裝原生 <code>.app</code>（約 15 MB）。</p>
+        </div>
+        <div class="item-card">
+          <div class="item-head"><strong>目標 2｜直接讀寫本機 <code>.md</code> 檔</strong><span class="pill">已確認（21）</span></div>
+          <p>不使用封閉資料庫，所有筆記皆為標準 Markdown 檔案，截圖存放於筆記旁的 <code>assets/</code> 資料夾。</p>
+        </div>
+        <div class="item-card">
+          <div class="item-head"><strong>目標 3｜單人本機離線優先</strong><span class="pill">已確認（31）</span></div>
+          <p>無須帳號登入或同步伺服器，啟動即寫、斷網可用，並設為 macOS 預設 <code>.md</code> 開啟程式。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>3. 目標使用者與情境</h2>
+      <ul>
+        <li><strong>工程師／自主學習者</strong>：每天需要寫技術筆記、畫 Mermaid 流程圖、貼截圖、記公式與表格。</li>
+        <li><strong>通勤／簡報需求</strong>：寫完筆記後一鍵切換成全螢幕簡報（<code>---</code> 分頁）或書本模式閱讀。</li>
+        <li><strong>重視隱私與資料掌控者</strong>：希望所有檔案留在本機磁碟，不被鎖定在特定 SaaS。</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>4. 分期功能需求與交付狀態</h2>
+      <div class="card-list">
+        <div class="item-card">
+          <div class="item-head"><strong>Phase 1｜MVP 核心可用</strong><span class="pill">已完成</span></div>
+          <p>Docker Node 22 環境、CodeMirror 6、<code>markdown-it</code> + GFM + DOMPurify、編輯／雙欄／預覽三模式切換、<code>data-line</code> 同步捲動、StorageAdapter 介面。</p>
+        </div>
+        <div class="item-card">
+          <div class="item-head"><strong>Phase 2A｜HackMD 進階語法與輸出</strong><span class="pill">已完成</span></div>
+          <p><code>highlight.js</code>、KaTeX、Mermaid（錯誤隔離）、提示區塊、<code>[TOC]</code>、腳註、Emoji、YAML Frontmatter 卡片、深淺色主題切換、匯出獨立 HTML、列印／PDF。</p>
+        </div>
+        <div class="item-card">
+          <div class="item-head"><strong>Phase 2B｜Tauri v2 原生 macOS .app 封裝</strong><span class="pill">已完成</span></div>
+          <p>Apple Silicon 原生 <code>HackMD Local.app</code> 與 <code>.dmg</code>、自動切換 <code>TauriStorageAdapter</code>、macOS Finder 雙擊 <code>.md</code> 預設開啟與安全寫回。</p>
+        </div>
+        <div class="item-card">
+          <div class="item-head"><strong>Phase 3-1｜左側資料夾工作區</strong><span class="pill">已完成</span></div>
+          <p>開啟筆記資料夾、樹狀 <code>.md</code> 清單（自然排序）、摺疊／展開、反白當前檔案、新建筆記與重新整理。</p>
+        </div>
+        <div class="item-card">
+          <div class="item-head"><strong>Phase 3-2｜快速切換與全文搜尋</strong><span class="pill">已完成</span></div>
+          <p><code>Cmd/Ctrl+K</code> / <code>Cmd/Ctrl+P</code> Command Palette，支援檔名即時篩選與防抖全文搜尋（顯示命中行號與摘要）。</p>
+        </div>
+        <div class="item-card">
+          <div class="item-head"><strong>Phase 3-3｜剪貼簿貼圖與拖曳插圖</strong><span class="pill">已完成</span></div>
+          <p>攔截 <code>paste</code> / <code>drop</code> 圖片，已存檔筆記自動寫入 <code>assets/</code> 並離線預覽；未存檔筆記受 10 MB 總量保護。</p>
+        </div>
+        <div class="item-card">
+          <div class="item-head"><strong>Phase 3-4｜簡報模式（Slide Mode）</strong><span class="pill">已完成</span></div>
+          <p>零額外依賴，依 <code>---</code> 分頁（保護 Frontmatter 與程式碼區塊），支援方向鍵／空白鍵翻頁與進度條。</p>
+        </div>
+        <div class="item-card">
+          <div class="item-head"><strong>Phase 3-5｜書本模式（Book Mode）</strong><span class="pill">已完成</span></div>
+          <p>優先讀取 <code>SUMMARY.md</code> 目錄，否則自動依資料夾排序，支援多章節閱讀與上一章／下一章切換。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>5. 非目標（Out of Scope）</h2>
+      <ul>
+        <li>多人即時協作（OT / Yjs CRDT 同步後端）</li>
+        <li>帳號登入、雲端儲存與公開分享連結託管</li>
+        <li>Windows / Linux / 行動端正式發行版（目前僅以 macOS Apple Silicon 為目標，但前端架構可重用）</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>6. 非功能需求與驗收指標</h2>
+      <ul>
+        <li><strong>包體與啟動</strong>：macOS <code>.app</code> 小於 20 MB（實測 14.95 MB），離線可獨立啟動。</li>
+        <li><strong>安全性</strong>：後端強制授權邊界、防 symlink 逃逸、啟用 CSP、DOMPurify 禁 <code>&lt;style&gt;</code>、主視窗導覽隔離、所有檔案大小與掃描總量設上限。</li>
+        <li><strong>品質驗證</strong>：Vitest 前端測試 44/44 通過、Rust 單元測試 10/10 通過、型別檢查與正式建置零錯誤。</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    const root = document.documentElement;
+    const btn = document.getElementById('themeToggle');
+    const saved = localStorage.getItem('docs-theme');
+    if (saved === 'dark' || saved === 'light') root.dataset.theme = saved;
+    const sync = () => { btn.textContent = root.dataset.theme === 'dark' ? '淺色' : '深色'; };
+    sync();
+    btn.addEventListener('click', () => {
+      root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('docs-theme', root.dataset.theme);
+      sync();
+    });
+  </script>
+</body>
+</html>

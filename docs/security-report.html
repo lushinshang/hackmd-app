@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>資安測試與修補報告｜HackMD Local</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+      --high: #ea580c;
+      --high-soft: #fff7ed;
+      --med: #b45309;
+      --med-soft: #fffbeb;
+      --low: #0284c7;
+      --low-soft: #f0f9ff;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --ok: #34d399;
+      --ok-soft: rgba(16, 185, 129, 0.16);
+      --high: #fb923c;
+      --high-soft: rgba(234, 88, 12, 0.16);
+      --med: #fbbf24;
+      --med-soft: rgba(245, 158, 11, 0.16);
+      --low: #38bdf8;
+      --low-soft: rgba(14, 165, 233, 0.16);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.7; }
+    .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .brand { font-weight: 700; color: var(--text); text-decoration: none; }
+    .nav { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 4px 10px; border-radius: 6px; }
+    .nav a:hover, .nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .theme-btn { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+    main { max-width: 960px; margin: 0 auto; padding: 28px 20px 64px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 20px; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    h2 { margin: 0 0 12px; font-size: 20px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .subtitle { color: var(--muted); margin: 0; font-size: 14px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 16px; }
+    .stat { border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: var(--bg); text-align: center; }
+    .stat .num { font-size: 26px; font-weight: 700; line-height: 1.2; }
+    .stat .lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .item { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; background: var(--bg); margin-bottom: 10px; }
+    .item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+    .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+    .tag-ok { background: var(--ok-soft); color: var(--ok); }
+    .tag-high { background: var(--high-soft); color: var(--high); }
+    .tag-med { background: var(--med-soft); color: var(--med); }
+    .tag-low { background: var(--low-soft); color: var(--low); }
+    .item p { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+    code { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 0.9em; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">HackMD Local 文件中心</a>
+    <nav class="nav">
+      <a href="index.html">總覽</a>
+      <a href="prd.html">PRD</a>
+      <a href="sdd.html">SDD</a>
+      <a href="user-guide.html">操作手冊</a>
+      <a class="active" href="security-report.html">資安報告</a>
+      <button class="theme-btn" id="themeToggle" type="button">深色</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h1>資安測試與修補報告</h1>
+      <p class="subtitle">審查日期：2026-12-28 · 雙輪唯讀審查工具：Codex（<code>gpt-6.3-astra</code>）+ Claude Code（<code>2.1.358</code>）· 最終修補 commit：<code>19ebaf4</code></p>
+      <div class="stats">
+        <div class="stat"><div class="num" style="color: var(--ok);">0</div><div class="lbl">Critical 漏洞</div></div>
+        <div class="stat"><div class="num" style="color: var(--ok);">2 / 2</div><div class="lbl">High 已修補</div></div>
+        <div class="stat"><div class="num" style="color: var(--ok);">100%</div><div class="lbl">審查 F1–F8 已修補</div></div>
+        <div class="stat"><div class="num" style="color: var(--accent);">44 / 44</div><div class="lbl">前端測試通過</div></div>
+        <div class="stat"><div class="num" style="color: var(--accent);">10 / 10</div><div class="lbl">Rust 測試通過</div></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>1. 審查範圍與結論</h2>
+      <ul>
+        <li><strong>無 HTTP API</strong>：本專案為單人本機離線優先的 Tauri v2 桌面應用程式，無 HTTP 後端伺服器、無讀取 HTTP 標頭（<code>X-Forwarded-*</code> / <code>Authorization</code>）的邏輯。</li>
+        <li><strong>第一輪（Codex <code>gpt-6.3-astra</code>）</strong>：針對 <code>375a2f2</code> 進行完整靜態審查，共列 19 項發現（0 Critical / 2 High / 9 Medium / 6 Low / 2 Info），已完成第一批＋第二批共 12 項修補（commit <code>818de5a</code>）。</li>
+        <li><strong>第二輪（Claude Code <code>2.1.358</code>）</strong>：複驗 <code>818de5a</code>，確認前輪 10 項關鍵修補皆成立、未發現越權讀寫繞過，另找出 F1–F8（3 Medium / 5 Low），已全數修補（commit <code>19ebaf4</code>）。</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>2. 第一輪修補對照（Commit <code>818de5a</code>）</h2>
+      <div class="item">
+        <div class="item-head"><strong>H-01｜Rust Command 缺乏使用者授權邊界</strong><span class="tag tag-ok">已修補</span></div>
+        <p>於 <code>src-tauri/src/lib.rs</code> 建立 <code>AuthorizedScope</code>，授權僅來自原生對話框與 macOS <code>RunEvent::Opened</code>；所有讀寫、掃描、搜尋與圖片操作皆驗證授權。</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><strong>H-02｜工作區掃描與寫入 symlink 逃逸風險</strong><span class="tag tag-ok">已修補</span></div>
+        <p>遞迴掃描跳過 symlink 目錄與檔案；讀寫前檢查 <code>canonicalize()</code> 邊界；macOS 開檔額外使用 <code>O_NOFOLLOW_ANY</code>。</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><strong>M-01｜Tauri CSP 為 null</strong><span class="tag tag-ok">已修補</span></div>
+        <p>於 <code>src-tauri/tauri.conf.json</code> 啟用明確 CSP（相容 KaTeX、Mermaid、圖片與 Tauri IPC）。</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><strong>M-04～M-06｜檔案與圖片大小／掃描資源上限</strong><span class="tag tag-ok">已修補</span></div>
+        <p>Markdown 讀寫上限 10 MB、圖片讀寫上限 10 MB（讀前檢查 <code>metadata.len()</code>）、掃描深度 12 層／最多 2,000 個 Markdown 檔。</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><strong>M-07～M-09｜防覆寫、取消另存、編輯歷史隔離</strong><span class="tag tag-ok">已修補</span></div>
+        <p>圖片檔名含毫秒、Rust 新建改用 <code>create_new(true)</code>、取消另存保留未存狀態、依 <code>docId</code> 重建 <code>EditorState</code>。</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><strong>L-01～L-03｜Mermaid 解碼、最小權限、圖片白名單一致</strong><span class="tag tag-ok">已修補</span></div>
+        <p><code>decodeURIComponent()</code> 移入 <code>try/catch</code>、移除未使用 <code>fs:allow-read-text-file</code>、開檔事件改用 <code>emit_to("main", ...)</code>、<code>Editor.tsx</code> 統一用 <code>isSupportedImageFile()</code>。</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>3. 第二輪修補對照（Commit <code>19ebaf4</code>）</h2>
+      <div class="item">
+        <div class="item-head"><strong>F1｜桌面版未儲存確認失效（<code>window.confirm</code> 為 Promise）</strong><span class="tag tag-ok">已修補</span></div>
+        <p>新增 Rust <code>confirm_discard_unsaved</code> 原生警告對話框，並於 <code>App.tsx</code> 全部五個入口正確 <code>await</code>。</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><strong>F2｜筆記內連結可導覽主視窗與 <code>&lt;style&gt;</code> 覆蓋介面</strong><span class="tag tag-ok">已修補</span></div>
+        <p>新增 <code>on_navigation</code> 來源限制、DOMPurify 加上 <code>FORBID_TAGS: ['style']</code>（保留 KaTeX 行內屬性）、<code>.preview-pane</code> 加上 <code>contain: paint;</code>。</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><strong>F3｜瀏覽器版新建同名檔覆寫風險</strong><span class="tag tag-ok">已修補</span></div>
+        <p><code>BrowserStorageAdapter.createWorkspaceFile</code> 先以 <code>create: false</code> 檢查，僅 <code>NotFoundError</code> 才建立。</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><strong>F4｜未存檔內嵌大圖轉 Base64 超過 10 MB</strong><span class="tag tag-ok">已修補</span></div>
+        <p>內嵌前計算「目前內容＋新圖片語法」UTF-8 位元組總量，超過 10 MB 拒絕並提示先存檔改存 <code>assets/</code>。</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><strong>F5｜儲存／另存非同步競態</strong><span class="tag tag-ok">已修補</span></div>
+        <p>送出前捕捉 <code>snapshotId</code> 與 <code>snapshotContent</code>，完成後比對 ID 與內容才更新狀態。</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><strong>F6｜CSP 放行明文 <code>http:</code> 遠端圖片</strong><span class="tag tag-ok">已修補</span></div>
+        <p>將 <code>img-src</code> 收斂為 <code>'self' data: blob: https:</code>。</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><strong>F7｜熱啟動 Finder 開檔殘留 PendingOpenedFile</strong><span class="tag tag-ok">已修補</span></div>
+        <p><code>open-file</code> 事件改為純通知，前端統一呼叫 <code>take_pending_open_file</code> 取走並清空。</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><strong>F8｜掃描與搜尋缺少總量上限</strong><span class="tag tag-ok">已修補</span></div>
+        <p>新增總走訪項目上限 10,000 項與單次搜尋累計讀取上限 100 MB。</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>4. 持續強化建議（Backlog，低風險／非阻斷）</h2>
+      <ul>
+        <li><strong>寫入原子性</strong>：將覆寫改為暫存檔＋<code>rename</code>。</li>
+        <li><strong>HTML 匯出提醒</strong>：匯出時提示使用者是否包含已轉成 Data URL 的本機圖片。</li>
+        <li><strong>依賴版本鎖定</strong>：於 Docker 環境產生並納入 <code>package-lock.json</code>，固定 <code>node:22-slim</code> digest。</li>
+        <li><strong>Docker 非 root</strong>：Dockerfile 指定非 root <code>USER</code>，視需要縮小 bind mount 範圍。</li>
+        <li><strong>外部連結</strong>：若需在點擊筆記連結時開啟瀏覽器，可經確認後交由系統預設瀏覽器。</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>5. 回歸驗證結果</h2>
+      <ul>
+        <li><strong>Rust 單元測試</strong>：<code>cargo test --locked --offline</code> — <strong>10 / 10 通過</strong>（含授權範圍、symlink 防護、深度／檔案數上限、大小限制、防覆寫）</li>
+        <li><strong>Docker 前端測試</strong>：<code>docker compose exec web npm test</code> — <strong>9 個測試檔、44 / 44 通過</strong></li>
+        <li><strong>Docker 正式建置</strong>：<code>docker compose exec web npm run build</code> — <strong>通過</strong></li>
+        <li><strong>macOS 原生打包</strong>：<code>HackMD Local.app</code> 已重包並更新至 <code>/Applications/HackMD Local.app</code></li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    const root = document.documentElement;
+    const btn = document.getElementById('themeToggle');
+    const saved = localStorage.getItem('docs-theme');
+    if (saved === 'dark' || saved === 'light') root.dataset.theme = saved;
+    const sync = () => { btn.textContent = root.dataset.theme === 'dark' ? '淺色' : '深色'; };
+    sync();
+    btn.addEventListener('click', () => {
+      root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('docs-theme', root.dataset.theme);
+      sync();
+    });
+  </script>
+</body>
+</html>

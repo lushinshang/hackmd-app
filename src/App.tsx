@@ -4,6 +4,7 @@ import { Editor } from './components/Editor';
 import { Preview } from './components/Preview';
 import { Sidebar } from './components/Sidebar';
 import { CommandPalette } from './components/CommandPalette';
+import { SlideMode } from './components/SlideMode';
 import { WELCOME_MARKDOWN } from './core/sample';
 import { renderMarkdown } from './core/markdown';
 import type { FlatFileEntry } from './core/fileTree';
@@ -39,7 +40,8 @@ export function App() {
   const [folder, setFolder] = useState<WorkspaceFolder | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('就緒（Phase 3-3）');
+  const [slideOpen, setSlideOpen] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('就緒（Phase 3-4）');
 
   const editorViewRef = useRef<EditorView | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
@@ -393,6 +395,13 @@ export function App() {
           <button type="button" onClick={handlePrintPdf}>
             列印 / PDF
           </button>
+          <button
+            type="button"
+            onClick={() => setSlideOpen(true)}
+            title="依 --- 分頁進入簡報模式"
+          >
+            簡報
+          </button>
         </div>
 
         <div className="toolbar-group">
@@ -493,6 +502,14 @@ export function App() {
         onClose={() => setPaletteOpen(false)}
         onOpenFolder={handleOpenFolder}
         onSelectFile={handleSelectWorkspaceFile}
+      />
+
+      <SlideMode
+        open={slideOpen}
+        doc={doc}
+        adapter={adapter}
+        theme={theme}
+        onClose={() => setSlideOpen(false)}
       />
     </div>
   );

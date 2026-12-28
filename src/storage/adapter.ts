@@ -182,8 +182,11 @@ export class TauriStorageAdapter implements StorageAdapter {
 
   async saveFile(doc: MarkdownDocument): Promise<MarkdownDocument> {
     if (doc.path) {
-      const { writeTextFile } = await import('@tauri-apps/plugin-fs');
-      await writeTextFile(doc.path, doc.content);
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('save_markdown_file', {
+        path: doc.path,
+        content: doc.content,
+      });
       return doc;
     }
 

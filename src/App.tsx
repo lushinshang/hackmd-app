@@ -59,6 +59,63 @@ export function App() {
     return window.confirm('目前筆記尚有未儲存的變更，確定要捨棄並繼續嗎？');
   }, [isDirty]);
 
+  const confirmDiscardRef = useRef(confirmDiscardIfDirty);
+  confirmDiscardRef.current = confirmDiscardIfDirty;
+
+  useEffect(() => {
+    if (adapter.kind !== 'tauri') return;
+
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+
+    const applyOpenedFile = (payload: {
+      path: string;
+      name: string;
+      content: string;
+    }) => {
+      if (cancelled) return;
+      if (!confirmDiscardRef.current()) return;
+      setDoc({
+        id: `doc-${Date.now()}`,
+        name: payload.name,
+        content: payload.content,
+        path: payload.path,
+      });
+      setIsDirty(false);
+      setStatusMessage(`已開啟 ${payload.name}`);
+    };
+
+    void (async () => {
+      const [{ invoke }, { listen }] = await Promise.all([
+        import('@tauri-apps/api/core'),
+        import('@tauri-apps/api/event'),
+      ]);
+      if (cancelled) return;
+
+      const pending = await invoke<{
+        path: string;
+        name: string;
+        content: string;
+      } | null>('take_pending_open_file');
+      if (pending) {
+        applyOpenedFile(pending);
+      }
+
+      unlisten = await listen<{
+        path: string;
+        name: string;
+        content: string;
+      }>('open-file', (event) => {
+        applyOpenedFile(event.payload);
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [adapter.kind]);
+
   const handleChange = useCallback((nextContent: string) => {
     setDoc((prev) => ({ ...prev, content: nextContent }));
     setIsDirty(true);

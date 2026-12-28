@@ -28,6 +28,15 @@
     "icon": [
       "icons/icon.png",
       "icons/icon.icns"
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["md", "markdown"],
+        "name": "Markdown Document",
+        "description": "Markdown 文件",
+        "role": "Editor",
+        "mimeType": "text/markdown"
+      }
     ]
   }
 }

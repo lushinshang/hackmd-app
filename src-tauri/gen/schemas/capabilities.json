@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"HackMD Local 最小必要權限：僅允許原生開檔/存檔對話框與本機文字檔讀寫","local":true,"windows":["main"],"permissions":["core:default","dialog:allow-open","dialog:allow-save","fs:allow-read-text-file","fs:allow-write-text-file"]}}

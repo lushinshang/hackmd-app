@@ -1,0 +1,83 @@
+import { useEffect, useMemo } from 'react';
+import mermaid from 'mermaid';
+import { renderMarkdown } from '../core/markdown';
+
+interface PreviewProps {
+  source: string;
+  previewRef: React.RefObject<HTMLDivElement>;
+  theme: 'light' | 'dark';
+  onScroll?: () => void;
+}
+
+let renderSeq = 0;
+
+export function Preview({ source, previewRef, theme, onScroll }: PreviewProps) {
+  const html = useMemo(() => renderMarkdown(source), [source]);
+
+  useEffect(() => {
+    const container = previewRef.current;
+    if (!container) return;
+
+    const blocks = Array.from(
+      container.querySelectorAll<HTMLElement>('.mermaid-block[data-mermaid]'),
+    );
+    if (blocks.length === 0) return;
+
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: theme === 'dark' ? 'dark' : 'default',
+    });
+
+    let cancelled = false;
+
+    const renderBlocks = async () => {
+      for (const block of blocks) {
+        if (cancelled) return;
+        const encoded = block.dataset.mermaid;
+        if (!encoded) continue;
+
+        const code = decodeURIComponent(encoded);
+        const id = `mermaid-svg-${++renderSeq}`;
+        try {
+          const { svg } = await mermaid.render(id, code);
+          if (!cancelled) {
+            block.classList.remove('mermaid-error-box');
+            block.innerHTML = svg;
+          }
+        } catch (err) {
+          if (!cancelled) {
+            const msg = err instanceof Error ? err.message : String(err);
+            block.classList.add('mermaid-error-box');
+            block.innerHTML = '';
+            const title = document.createElement('p');
+            title.className = 'mermaid-error-title';
+            title.textContent = 'Mermaid 語法錯誤（不影響其他內容）';
+            const detail = document.createElement('pre');
+            detail.className = 'mermaid-error-detail';
+            detail.textContent = msg;
+            block.append(title, detail);
+          }
+          // 清理 Mermaid 失敗時可能殘留在 body 的暫存錯誤節點
+          const stale = document.getElementById(`d${id}`);
+          stale?.remove();
+        }
+      }
+    };
+
+    void renderBlocks();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [html, previewRef, theme]);
+
+  return (
+    <div ref={previewRef} className="preview-pane" onScroll={onScroll}>
+      <article
+        className="markdown-body"
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import { Preview } from './components/Preview';
 import { Sidebar } from './components/Sidebar';
 import { CommandPalette } from './components/CommandPalette';
 import { SlideMode } from './components/SlideMode';
+import { BookMode } from './components/BookMode';
 import { WELCOME_MARKDOWN } from './core/sample';
 import { renderMarkdown } from './core/markdown';
 import type { FlatFileEntry } from './core/fileTree';
@@ -41,7 +42,8 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [slideOpen, setSlideOpen] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('就緒（Phase 3-4）');
+  const [bookOpen, setBookOpen] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('就緒（Phase 3-5）');
 
   const editorViewRef = useRef<EditorView | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
@@ -402,6 +404,13 @@ export function App() {
           >
             簡報
           </button>
+          <button
+            type="button"
+            onClick={() => setBookOpen(true)}
+            title="以多檔書本模式閱讀工作區"
+          >
+            書本
+          </button>
         </div>
 
         <div className="toolbar-group">
@@ -510,6 +519,15 @@ export function App() {
         adapter={adapter}
         theme={theme}
         onClose={() => setSlideOpen(false)}
+      />
+
+      <BookMode
+        open={bookOpen}
+        folder={folder}
+        adapter={adapter}
+        theme={theme}
+        onClose={() => setBookOpen(false)}
+        onOpenFolder={handleOpenFolder}
       />
     </div>
   );

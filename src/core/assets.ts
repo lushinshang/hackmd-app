@@ -35,6 +35,8 @@ function formatTimestamp(date: Date): string {
     pad(date.getHours()),
     pad(date.getMinutes()),
     pad(date.getSeconds()),
+    '-',
+    String(date.getMilliseconds()).padStart(3, '0'),
   ].join('');
 }
 

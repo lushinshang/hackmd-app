@@ -1,7 +1,13 @@
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use serde::Serialize;
+use std::collections::HashSet;
+use std::fs::{self, OpenOptions};
+use std::io::{ErrorKind, Read, Write};
+#[cfg(unix)]
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Component, Path, PathBuf};
+use std::sync::Mutex;
 use tauri::{Emitter, Manager, State};
+use tauri_plugin_dialog::{DialogExt, FilePath};
 
 #[derive(Debug, Clone, Serialize)]
 struct OpenedFilePayload {
@@ -89,37 +95,299 @@ fn is_markdown_ext(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-fn load_markdown_file(path: PathBuf) -> Option<OpenedFilePayload> {
-    if !is_markdown_ext(&path) {
-        return None;
+const MAX_BYTES: u64 = 10 * 1024 * 1024;
+const MAX_DEPTH: usize = 12;
+const MAX_FILES: usize = 2000;
+
+#[derive(Default)]
+struct AuthorizedState {
+    roots: HashSet<PathBuf>,
+    files: HashSet<PathBuf>,
+}
+
+#[derive(Default)]
+struct AuthorizedScope(Mutex<AuthorizedState>);
+
+impl AuthorizedScope {
+    fn state(&self) -> Result<std::sync::MutexGuard<'_, AuthorizedState>, String> {
+        self.0.lock().map_err(|_| "無法取得檔案授權狀態".into())
     }
-    let content = std::fs::read_to_string(&path).ok()?;
-    let name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("untitled.md")
-        .to_string();
-    let path_str = path.to_string_lossy().to_string();
-    Some(OpenedFilePayload {
-        path: path_str,
-        name,
+
+    // 僅由原生對話框或 macOS 開檔事件呼叫，不提供可指定授權路徑的 IPC。
+    fn open_selected(&self, path: &Path) -> Result<OpenedFilePayload, String> {
+        let path = selected_markdown_path(path)?;
+        let payload = load_markdown_file(&path)?;
+        self.state()?.files.insert(path);
+        Ok(payload)
+    }
+
+    fn save_selected(&self, path: &Path, content: &str) -> Result<String, String> {
+        let path = selected_markdown_path(path)?;
+        write_markdown(&path, content)?;
+        let name = path.to_string_lossy().into_owned();
+        self.state()?.files.insert(path);
+        Ok(name)
+    }
+
+    fn workspace(&self, root: &Path) -> Result<(), String> {
+        if !self.state()?.roots.contains(root) {
+            return Err("尚未授權此工作區".into());
+        }
+        check_directory(root)
+    }
+
+    fn markdown(&self, path: &Path) -> Result<(), String> {
+        let state = self.state()?;
+        if !state.files.contains(path) && !state.roots.iter().any(|root| path.starts_with(root)) {
+            return Err("尚未授權此檔案".into());
+        }
+        drop(state);
+        if !is_markdown_ext(path) {
+            return Err("僅支援 .md / .markdown / .txt 檔案".into());
+        }
+        check_file_path(path)
+    }
+
+    fn image_path(&self, doc: &Path, relative: &Path, create: bool) -> Result<PathBuf, String> {
+        self.markdown(doc)?;
+        if !doc.is_file()
+            || !is_image_ext(relative)
+            || relative
+                .components()
+                .any(|c| !matches!(c, Component::Normal(_) | Component::CurDir))
+        {
+            return Err("筆記不存在或圖片路徑不合法".into());
+        }
+        let parent = doc.parent().ok_or("無法取得筆記所在資料夾")?;
+        let target = parent.join(relative);
+        let assets = parent.join("assets");
+        // 單檔授權僅附帶該筆記的 assets/，其他相對圖片需位於授權工作區。
+        if create {
+            if target.parent() != Some(&assets) {
+                return Err("只能將圖片存入 assets 資料夾".into());
+            }
+            match fs::create_dir(&assets) {
+                Ok(()) => (),
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => (),
+                Err(e) => return Err(format!("建立 assets 資料夾失敗：{e}")),
+            }
+        } else if !target.starts_with(&assets)
+            && !self
+                .state()?
+                .roots
+                .iter()
+                .any(|root| target.starts_with(root))
+        {
+            return Err("請開啟工作區以讀取 assets 以外的圖片".into());
+        }
+        check_file_path(&target)?;
+        Ok(target)
+    }
+}
+
+fn check_directory(dir: &Path) -> Result<(), String> {
+    if dir.components().any(|c| c == Component::ParentDir)
+        || dir.canonicalize().ok().as_deref() != Some(dir)
+        || !dir.is_dir()
+    {
+        return Err("資料夾不存在或路徑包含符號連結".into());
+    }
+    Ok(())
+}
+
+// 新檔尚無法 canonicalize，先驗證父目錄，再檢查末端（包含失效的符號連結）。
+fn check_file_path(path: &Path) -> Result<(), String> {
+    check_directory(path.parent().ok_or("檔案路徑不合法")?)?;
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_file() => Ok(()),
+        Ok(_) => Err("不支援符號連結或非一般檔案".into()),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("無法檢查檔案：{e}")),
+    }
+}
+
+fn selected_markdown_path(path: &Path) -> Result<PathBuf, String> {
+    if !is_markdown_ext(path) {
+        return Err("僅支援 .md / .markdown / .txt 檔案".into());
+    }
+    let parent = path
+        .parent()
+        .ok_or("無效的路徑")?
+        .canonicalize()
+        .map_err(|e| format!("無法解析資料夾：{e}"))?;
+    let target = parent.join(path.file_name().ok_or("無效的檔名")?);
+    check_file_path(&target)?;
+    Ok(target)
+}
+
+fn file_options() -> OpenOptions {
+    let mut options = OpenOptions::new();
+    // 在實際開檔時再由作業系統禁止跟隨符號連結，macOS 涵蓋整條路徑。
+    #[cfg(target_os = "macos")]
+    options.custom_flags(libc::O_NOFOLLOW_ANY);
+    #[cfg(all(unix, not(target_os = "macos")))]
+    options.custom_flags(libc::O_NOFOLLOW);
+    options
+}
+
+fn check_size(size: u64, kind: &str) -> Result<(), String> {
+    if size > MAX_BYTES {
+        return Err(format!("{kind}大小不可超過 10 MB"));
+    }
+    Ok(())
+}
+
+fn read_limited(path: &Path, kind: &str) -> Result<Vec<u8>, String> {
+    let file = file_options()
+        .read(true)
+        .open(path)
+        .map_err(|e| format!("無法開啟{kind}：{e}"))?;
+    let meta = file
+        .metadata()
+        .map_err(|e| format!("無法取得{kind}大小：{e}"))?;
+    if !meta.is_file() {
+        return Err("僅能讀取一般檔案".into());
+    }
+    check_size(meta.len(), kind)?;
+    let mut bytes = Vec::with_capacity(meta.len() as usize);
+    file.take(MAX_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("讀取{kind}失敗：{e}"))?;
+    check_size(bytes.len() as u64, kind)?;
+    Ok(bytes)
+}
+
+fn load_markdown_file(path: &Path) -> Result<OpenedFilePayload, String> {
+    let content = String::from_utf8(read_limited(path, "Markdown 檔案")?)
+        .map_err(|_| "Markdown 檔案必須使用 UTF-8 編碼".to_string())?;
+    Ok(OpenedFilePayload {
+        path: path.to_string_lossy().into_owned(),
+        name: path
+            .file_name()
+            .ok_or("無效的檔名")?
+            .to_string_lossy()
+            .into_owned(),
         content,
     })
 }
 
-fn collect_markdown_files(root: &Path, current: &Path, out: &mut Vec<WorkspaceFileDto>) {
+fn write_markdown(path: &Path, content: &str) -> Result<(), String> {
+    check_size(content.len() as u64, "Markdown 檔案")?;
+    file_options()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(path)
+        .and_then(|mut f| f.write_all(content.as_bytes()))
+        .map_err(|e| format!("寫入失敗：{e}"))
+}
+
+fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let mut file = file_options()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(|e| {
+            if e.kind() == ErrorKind::AlreadyExists {
+                "同名檔案已存在，請更換檔名".to_string()
+            } else {
+                format!("建立失敗：{e}")
+            }
+        })?;
+    file.write_all(bytes).map_err(|e| format!("寫入失敗：{e}"))
+}
+
+fn dialog_path(selection: FilePath) -> Result<PathBuf, String> {
+    selection
+        .into_path()
+        .map_err(|e| format!("無法取得本機路徑：{e}"))
+}
+
+#[tauri::command]
+async fn open_markdown_dialog(
+    app: tauri::AppHandle,
+    scope: State<'_, AuthorizedScope>,
+) -> Result<Option<OpenedFilePayload>, String> {
+    let selected = app
+        .dialog()
+        .file()
+        .add_filter("Markdown", &["md", "markdown", "txt"])
+        .blocking_pick_file();
+    selected
+        .map(|file| scope.open_selected(&dialog_path(file)?))
+        .transpose()
+}
+
+#[tauri::command]
+async fn save_markdown_dialog(
+    app: tauri::AppHandle,
+    scope: State<'_, AuthorizedScope>,
+    name: String,
+    content: String,
+) -> Result<Option<String>, String> {
+    check_size(content.len() as u64, "Markdown 檔案")?;
+    let filename = Path::new(&name)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("untitled.md");
+    let selected = app
+        .dialog()
+        .file()
+        .add_filter("Markdown", &["md"])
+        .set_file_name(filename)
+        .blocking_save_file();
+    selected
+        .map(|file| scope.save_selected(&dialog_path(file)?, &content))
+        .transpose()
+}
+
+#[tauri::command]
+async fn open_workspace_dialog(
+    app: tauri::AppHandle,
+    scope: State<'_, AuthorizedScope>,
+) -> Result<Option<String>, String> {
+    let Some(folder) = app.dialog().file().blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let root = dialog_path(folder)?
+        .canonicalize()
+        .map_err(|e| format!("無法解析工作區：{e}"))?;
+    check_directory(&root)?;
+    let name = root.to_string_lossy().into_owned();
+    scope.state()?.roots.insert(root);
+    Ok(Some(name))
+}
+
+fn collect_markdown_files(
+    root: &Path,
+    current: &Path,
+    depth: usize,
+    out: &mut Vec<WorkspaceFileDto>,
+) {
+    if depth > MAX_DEPTH || out.len() >= MAX_FILES || check_directory(current).is_err() {
+        return;
+    }
     let Ok(entries) = std::fs::read_dir(current) else {
         return;
     };
     for entry in entries.flatten() {
+        if out.len() >= MAX_FILES {
+            break;
+        }
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if kind.is_symlink() {
+            continue;
+        }
         let path = entry.path();
         let file_name = entry.file_name().to_string_lossy().to_string();
-        if path.is_dir() {
+        if kind.is_dir() {
             if IGNORED_DIRS.contains(&file_name.as_str()) {
                 continue;
             }
-            collect_markdown_files(root, &path, out);
-        } else if path.is_file() && is_markdown_ext(&path) {
+            collect_markdown_files(root, &path, depth + 1, out);
+        } else if kind.is_file() && is_markdown_ext(&path) {
             if let Ok(rel) = path.strip_prefix(root) {
                 let rel_str = rel
                     .components()
@@ -142,42 +410,48 @@ fn take_pending_open_file(state: State<'_, PendingOpenedFile>) -> Option<OpenedF
 }
 
 #[tauri::command]
-fn save_markdown_file(path: String, content: String) -> Result<(), String> {
-    let target = PathBuf::from(&path);
-    if !is_markdown_ext(&target) {
-        return Err("僅支援儲存 .md / .markdown / .txt 檔案".to_string());
-    }
-    std::fs::write(&target, content).map_err(|e| format!("寫入失敗：{e}"))
+fn save_markdown_file(
+    scope: State<'_, AuthorizedScope>,
+    path: PathBuf,
+    content: String,
+) -> Result<(), String> {
+    scope.markdown(&path)?;
+    write_markdown(&path, &content)
 }
 
 #[tauri::command]
-fn list_markdown_files(root: String) -> Result<Vec<WorkspaceFileDto>, String> {
-    let root_path = PathBuf::from(&root);
-    if !root_path.is_dir() {
-        return Err("指定的路徑不是資料夾".to_string());
-    }
+fn list_markdown_files(
+    scope: State<'_, AuthorizedScope>,
+    root: PathBuf,
+) -> Result<Vec<WorkspaceFileDto>, String> {
+    scope.workspace(&root)?;
     let mut files = Vec::new();
-    collect_markdown_files(&root_path, &root_path, &mut files);
+    collect_markdown_files(&root, &root, 0, &mut files);
     Ok(files)
 }
 
 #[tauri::command]
-fn read_markdown_file(path: String) -> Result<OpenedFilePayload, String> {
-    let target = PathBuf::from(&path);
-    if !is_markdown_ext(&target) {
-        return Err("僅支援讀取 .md / .markdown / .txt 檔案".to_string());
-    }
-    load_markdown_file(target).ok_or_else(|| "無法讀取檔案內容".to_string())
+fn read_markdown_file(
+    scope: State<'_, AuthorizedScope>,
+    path: PathBuf,
+) -> Result<OpenedFilePayload, String> {
+    scope.markdown(&path)?;
+    load_markdown_file(&path)
 }
 
 #[tauri::command]
-fn create_markdown_file(root: String, filename: String) -> Result<OpenedFilePayload, String> {
-    let root_path = PathBuf::from(&root);
-    if !root_path.is_dir() {
-        return Err("工作區資料夾不存在".to_string());
-    }
+fn create_markdown_file(
+    scope: State<'_, AuthorizedScope>,
+    root: PathBuf,
+    filename: String,
+) -> Result<OpenedFilePayload, String> {
+    scope.workspace(&root)?;
     let trimmed = filename.trim();
-    if trimmed.is_empty() || trimmed.contains('/') || trimmed.contains('\\') || trimmed.contains("..") {
+    if trimmed.is_empty()
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains("..")
+    {
         return Err("檔名不可空白或包含路徑字元".to_string());
     }
     let final_name = if trimmed.to_ascii_lowercase().ends_with(".md")
@@ -187,15 +461,13 @@ fn create_markdown_file(root: String, filename: String) -> Result<OpenedFilePayl
     } else {
         format!("{trimmed}.md")
     };
-    let target = root_path.join(&final_name);
-    if target.exists() {
-        return Err(format!("檔案 {final_name} 已存在"));
-    }
+    let target = root.join(&final_name);
+    scope.markdown(&target)?;
     let title = final_name
         .trim_end_matches(".markdown")
         .trim_end_matches(".md");
     let initial_content = format!("# {title}\n\n");
-    std::fs::write(&target, &initial_content).map_err(|e| format!("建立失敗：{e}"))?;
+    write_new(&target, initial_content.as_bytes())?;
     Ok(OpenedFilePayload {
         path: target.to_string_lossy().to_string(),
         name: final_name,
@@ -205,25 +477,27 @@ fn create_markdown_file(root: String, filename: String) -> Result<OpenedFilePayl
 
 #[tauri::command]
 fn search_markdown_files(
-    root: String,
+    scope: State<'_, AuthorizedScope>,
+    root: PathBuf,
     query: String,
     max_results: Option<usize>,
 ) -> Result<Vec<SearchResultDto>, String> {
     let q = query.trim().to_lowercase();
-    if q.is_empty() {
+    let limit = max_results.unwrap_or(50).min(200);
+    scope.workspace(&root)?;
+    if q.is_empty() || limit == 0 {
         return Ok(Vec::new());
     }
-    let root_path = PathBuf::from(&root);
-    if !root_path.is_dir() {
-        return Err("工作區資料夾不存在".to_string());
-    }
-    let limit = max_results.unwrap_or(50).min(200);
     let mut files = Vec::new();
-    collect_markdown_files(&root_path, &root_path, &mut files);
+    collect_markdown_files(&root, &root, 0, &mut files);
 
     let mut results = Vec::new();
     'outer: for file in files {
-        let Ok(content) = std::fs::read_to_string(&file.path) else {
+        let path = Path::new(&file.path);
+        if scope.markdown(path).is_err() {
+            continue;
+        }
+        let Ok(OpenedFilePayload { content, .. }) = load_markdown_file(path) else {
             continue;
         };
         let mut per_file = 0usize;
@@ -251,52 +525,40 @@ fn search_markdown_files(
 }
 
 #[tauri::command]
-fn save_image_asset(doc_path: String, filename: String, bytes: Vec<u8>) -> Result<String, String> {
+fn save_image_asset(
+    scope: State<'_, AuthorizedScope>,
+    doc_path: PathBuf,
+    filename: String,
+    bytes: Vec<u8>,
+) -> Result<String, String> {
     let trimmed = filename.trim();
-    if trimmed.is_empty() || trimmed.contains('/') || trimmed.contains('\\') || trimmed.contains("..") {
+    if trimmed.is_empty()
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains("..")
+    {
         return Err("圖片檔名不合法".to_string());
     }
-    let name_path = Path::new(trimmed);
-    if !is_image_ext(name_path) {
-        return Err("不支援的圖片格式".to_string());
-    }
-    let doc = PathBuf::from(&doc_path);
-    let parent = doc
-        .parent()
-        .ok_or_else(|| "無法取得筆記所在資料夾".to_string())?;
-    let assets_dir = parent.join("assets");
-    std::fs::create_dir_all(&assets_dir).map_err(|e| format!("建立 assets 資料夾失敗：{e}"))?;
-    let target = assets_dir.join(trimmed);
-    std::fs::write(&target, bytes).map_err(|e| format!("寫入圖片失敗：{e}"))?;
+    check_size(bytes.len() as u64, "圖片")?;
+    let relative = Path::new("assets").join(trimmed);
+    let target = scope.image_path(&doc_path, &relative, true)?;
+    write_new(&target, &bytes)?;
     Ok(format!("assets/{trimmed}"))
 }
 
 #[tauri::command]
-fn read_image_data_url(doc_path: String, relative_path: String) -> Result<String, String> {
+fn read_image_data_url(
+    scope: State<'_, AuthorizedScope>,
+    doc_path: PathBuf,
+    relative_path: String,
+) -> Result<String, String> {
     let rel = relative_path.trim();
-    if rel.is_empty() || rel.contains("..") || rel.starts_with('/') || rel.starts_with('\\') {
-        return Err("不合法的圖片路徑".to_string());
+    if rel.contains("..") || rel.starts_with('\\') {
+        return Err("不合法的圖片路徑".into());
     }
-    let doc = PathBuf::from(&doc_path);
-    let parent = doc
-        .parent()
-        .ok_or_else(|| "無法取得筆記所在資料夾".to_string())?;
-    let clean_rel = rel.strip_prefix("./").unwrap_or(rel);
-    let target = parent.join(clean_rel);
-    if !is_image_ext(&target) {
-        return Err("不支援的圖片格式".to_string());
-    }
-    let canonical_parent = parent
-        .canonicalize()
-        .map_err(|e| format!("無法解析工作目錄：{e}"))?;
-    let canonical_target = target
-        .canonicalize()
-        .map_err(|e| format!("找不到圖片檔案：{e}"))?;
-    if !canonical_target.starts_with(&canonical_parent) {
-        return Err("圖片路徑超出筆記資料夾範圍".to_string());
-    }
-    let bytes = std::fs::read(&canonical_target).map_err(|e| format!("讀取圖片失敗：{e}"))?;
-    let mime = image_mime_for_ext(&canonical_target);
+    let target = scope.image_path(&doc_path, Path::new(rel), false)?;
+    let bytes = read_limited(&target, "圖片")?;
+    let mime = image_mime_for_ext(&target);
     Ok(format!("data:{mime};base64,{}", encode_base64(&bytes)))
 }
 
@@ -304,9 +566,13 @@ fn read_image_data_url(doc_path: String, relative_path: String) -> Result<String
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(PendingOpenedFile::default())
+        .manage(AuthorizedScope::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![
+            open_markdown_dialog,
+            save_markdown_dialog,
+            open_workspace_dialog,
             take_pending_open_file,
             save_markdown_file,
             list_markdown_files,
@@ -322,21 +588,34 @@ pub fn run() {
     app.run(|app_handle, event| {
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Opened { urls } = event {
-            if let Some(url) = urls.into_iter().next() {
-                if let Ok(path) = url.to_file_path() {
-                    if let Some(payload) = load_markdown_file(path) {
-                        if let Some(state) = app_handle.try_state::<PendingOpenedFile>() {
-                            if let Ok(mut guard) = state.0.lock() {
-                                *guard = Some(payload.clone());
-                            }
-                        }
-                        let _ = app_handle.emit("open-file", payload);
-                        if let Some(window) = app_handle.get_webview_window("main") {
-                            let _ = window.set_focus();
-                        }
-                    }
+            let Some(path) = urls
+                .into_iter()
+                .next()
+                .and_then(|url| url.to_file_path().ok())
+            else {
+                return;
+            };
+            let payload = match app_handle.state::<AuthorizedScope>().open_selected(&path) {
+                Ok(payload) => payload,
+                Err(err) => {
+                    app_handle
+                        .dialog()
+                        .message(err)
+                        .title("開啟失敗")
+                        .show(|_| {});
+                    return;
                 }
+            };
+            if let Ok(mut guard) = app_handle.state::<PendingOpenedFile>().0.lock() {
+                *guard = Some(payload.clone());
+            }
+            let _ = app_handle.emit_to("main", "open-file", payload);
+            if let Some(window) = app_handle.get_webview_window("main") {
+                let _ = window.set_focus();
             }
         }
     });
 }
+
+#[cfg(test)]
+mod tests;

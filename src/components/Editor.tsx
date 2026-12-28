@@ -26,6 +26,7 @@ import { oneDark } from '@codemirror/theme-one-dark';
 import { isSupportedImageFile } from '../core/assets';
 
 interface EditorProps {
+  docId: string;
   value: string;
   theme: 'light' | 'dark';
   onChange: (nextValue: string) => void;
@@ -86,7 +87,7 @@ function extractImageFiles(data: DataTransfer | null): File[] {
 
   const pushIfImage = (file: File | null) => {
     if (!file) return;
-    if (!isSupportedImageFile(file.name, file.type) && !file.type.startsWith('image/')) {
+    if (!isSupportedImageFile(file.name, file.type)) {
       return;
     }
     const key = `${file.name}:${file.size}:${file.type}`;
@@ -100,7 +101,7 @@ function extractImageFiles(data: DataTransfer | null): File[] {
   }
   if (results.length === 0) {
     for (const item of Array.from(data.items ?? [])) {
-      if (item.kind === 'file' || item.type.startsWith('image/')) {
+      if (item.kind === 'file') {
         pushIfImage(item.getAsFile());
       }
     }
@@ -109,6 +110,7 @@ function extractImageFiles(data: DataTransfer | null): File[] {
 }
 
 export function Editor({
+  docId,
   value,
   theme,
   onChange,
@@ -222,9 +224,9 @@ export function Editor({
       view.destroy();
       viewRef.current = null;
     };
-    // 僅在元件掛載時建立一次 EditorView，外部文字與主題變更由下方 effect 同步
+    // 切換文件時重建 EditorState，讓復原與重做紀錄只屬於目前文件。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [docId]);
 
   useEffect(() => {
     const view = viewRef.current;

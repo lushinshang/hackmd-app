@@ -70,9 +70,9 @@ export function Preview({
         const encoded = block.dataset.mermaid;
         if (!encoded) continue;
 
-        const code = decodeURIComponent(encoded);
         const id = `mermaid-svg-${++renderSeq}`;
         try {
+          const code = decodeURIComponent(encoded);
           const { svg } = await mermaid.render(id, code);
           if (!cancelled) {
             block.classList.remove('mermaid-error-box');

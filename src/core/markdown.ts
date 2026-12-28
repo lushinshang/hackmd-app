@@ -1,4 +1,5 @@
-import MarkdownIt, { type PluginSimple, type PluginWithParams, type Token } from 'markdown-it';
+import MarkdownIt, { type PluginSimple, type PluginWithParams } from 'markdown-it';
+import type Token from 'markdown-it/lib/token.mjs';
 import anchor from 'markdown-it-anchor';
 import taskLists from 'markdown-it-task-lists';
 import container from 'markdown-it-container';

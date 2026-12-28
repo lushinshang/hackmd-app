@@ -23,7 +23,7 @@ export interface WorkspaceFolder {
 export interface StorageAdapter {
   readonly kind: 'browser' | 'tauri';
   openFile(): Promise<MarkdownDocument | null>;
-  saveFile(doc: MarkdownDocument): Promise<MarkdownDocument>;
+  saveFile(doc: MarkdownDocument): Promise<MarkdownDocument | null>;
   saveFileAs(doc: MarkdownDocument): Promise<MarkdownDocument | null>;
   openFolder(): Promise<WorkspaceFolder | null>;
   refreshFolder(folder: WorkspaceFolder): Promise<WorkspaceFolder>;
@@ -51,7 +51,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
 
 const IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'target', '.next']);
 
-function createId(): string {
+export function createDocumentId(): string {
   return `doc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
@@ -147,7 +147,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
         const file = await handle.getFile();
         const content = await file.text();
         return {
-          id: createId(),
+          id: createDocumentId(),
           name: file.name,
           content,
           handle,
@@ -172,7 +172,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
         }
         const content = await file.text();
         resolve({
-          id: createId(),
+          id: createDocumentId(),
           name: file.name,
           content,
         });
@@ -182,7 +182,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
     });
   }
 
-  async saveFile(doc: MarkdownDocument): Promise<MarkdownDocument> {
+  async saveFile(doc: MarkdownDocument): Promise<MarkdownDocument | null> {
     if (doc.handle) {
       const writable = await doc.handle.createWritable();
       await writable.write(doc.content);
@@ -190,8 +190,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
       return doc;
     }
 
-    const saved = await this.saveFileAs(doc);
-    return saved ?? doc;
+    return this.saveFileAs(doc);
   }
 
   async saveFileAs(doc: MarkdownDocument): Promise<MarkdownDocument | null> {
@@ -271,7 +270,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
     const f = await file.handle.getFile();
     const content = await f.text();
     return {
-      id: createId(),
+      id: createDocumentId(),
       name: f.name,
       content,
       handle: file.handle,
@@ -298,7 +297,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
     const updatedFolder = await this.refreshFolder(folder);
     return {
       doc: {
-        id: createId(),
+        id: createDocumentId(),
         name: finalName,
         content: initialContent,
         handle: fileHandle,
@@ -352,33 +351,16 @@ export class TauriStorageAdapter implements StorageAdapter {
   readonly kind = 'tauri' as const;
 
   async openFile(): Promise<MarkdownDocument | null> {
-    const [{ open }, { invoke }] = await Promise.all([
-      import('@tauri-apps/plugin-dialog'),
-      import('@tauri-apps/api/core'),
-    ]);
-
-    const selected = await open({
-      multiple: false,
-      directory: false,
-      filters: [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }],
-    });
-    if (!selected || Array.isArray(selected)) return null;
-
+    const { invoke } = await import('@tauri-apps/api/core');
     const payload = await invoke<{
       path: string;
       name: string;
       content: string;
-    }>('read_markdown_file', { path: selected });
-
-    return {
-      id: createId(),
-      name: payload.name,
-      content: payload.content,
-      path: payload.path,
-    };
+    } | null>('open_markdown_dialog');
+    return payload ? { ...payload, id: createDocumentId() } : null;
   }
 
-  async saveFile(doc: MarkdownDocument): Promise<MarkdownDocument> {
+  async saveFile(doc: MarkdownDocument): Promise<MarkdownDocument | null> {
     if (doc.path) {
       const { invoke } = await import('@tauri-apps/api/core');
       await invoke('save_markdown_file', {
@@ -388,23 +370,17 @@ export class TauriStorageAdapter implements StorageAdapter {
       return doc;
     }
 
-    const saved = await this.saveFileAs(doc);
-    return saved ?? doc;
+    return this.saveFileAs(doc);
   }
 
   async saveFileAs(doc: MarkdownDocument): Promise<MarkdownDocument | null> {
-    const [{ save }, { writeTextFile }] = await Promise.all([
-      import('@tauri-apps/plugin-dialog'),
-      import('@tauri-apps/plugin-fs'),
-    ]);
-
-    const targetPath = await save({
-      defaultPath: doc.name || 'untitled.md',
-      filters: [{ name: 'Markdown', extensions: ['md'] }],
+    const { invoke } = await import('@tauri-apps/api/core');
+    const targetPath = await invoke<string | null>('save_markdown_dialog', {
+      name: doc.name || 'untitled.md',
+      content: doc.content,
     });
     if (!targetPath) return null;
 
-    await writeTextFile(targetPath, doc.content);
     return {
       ...doc,
       name: extractFileName(targetPath),
@@ -413,16 +389,9 @@ export class TauriStorageAdapter implements StorageAdapter {
   }
 
   async openFolder(): Promise<WorkspaceFolder | null> {
-    const [{ open }, { invoke }] = await Promise.all([
-      import('@tauri-apps/plugin-dialog'),
-      import('@tauri-apps/api/core'),
-    ]);
-
-    const selected = await open({
-      multiple: false,
-      directory: true,
-    });
-    if (!selected || Array.isArray(selected)) return null;
+    const { invoke } = await import('@tauri-apps/api/core');
+    const selected = await invoke<string | null>('open_workspace_dialog');
+    if (!selected) return null;
 
     const files = await invoke<FlatFileEntry[]>('list_markdown_files', {
       root: selected,
@@ -456,7 +425,7 @@ export class TauriStorageAdapter implements StorageAdapter {
     }>('read_markdown_file', { path: file.path });
 
     return {
-      id: createId(),
+      id: createDocumentId(),
       name: payload.name,
       content: payload.content,
       path: payload.path,
@@ -483,7 +452,7 @@ export class TauriStorageAdapter implements StorageAdapter {
     const updatedFolder = await this.refreshFolder(folder);
     return {
       doc: {
-        id: createId(),
+        id: createDocumentId(),
         name: payload.name,
         content: payload.content,
         path: payload.path,
@@ -531,6 +500,9 @@ export class TauriStorageAdapter implements StorageAdapter {
     doc: MarkdownDocument,
     file: File,
   ): Promise<{ markdown: string; savedToDisk: boolean }> {
+    if (file.size > 10 * 1024 * 1024) {
+      throw new Error('圖片大小不可超過 10 MB');
+    }
     const alt = file.name.replace(/\.[^.]+$/, '') || 'image';
     if (!doc.path) {
       const dataUrl = await readFileAsDataUrl(file);

@@ -15,13 +15,18 @@ describe('assets helpers', () => {
   });
 
   it('產生安全的 assets 檔名並移除路徑穿越與特殊字元', () => {
-    const d = new Date(2026, 11, 28, 21, 22, 33);
+    const d = new Date(2026, 11, 28, 21, 22, 33, 7);
     expect(buildAssetFilename('../../My Shot!!.PNG', '', d)).toBe(
-      '20261228-212233-my-shot.png',
+      '20261228-212233-007-my-shot.png',
     );
     expect(buildAssetFilename('', 'image/webp', d)).toBe(
-      '20261228-212233-image.webp',
+      '20261228-212233-007-image.webp',
     );
+  });
+
+  it('同秒內不同毫秒的同名圖片會產生不同檔名', () => {
+    const first = buildAssetFilename('shot.png', '', new Date(1000));
+    expect(buildAssetFilename('shot.png', '', new Date(1001))).not.toBe(first);
   });
 
   it('正確判斷是否為相對本機圖片路徑', () => {

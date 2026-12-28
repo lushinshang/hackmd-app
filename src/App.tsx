@@ -11,6 +11,7 @@ import { renderMarkdown } from './core/markdown';
 import type { FlatFileEntry } from './core/fileTree';
 import { buildStandaloneHtml, downloadTextFile } from './core/exportHtml';
 import {
+  createDocumentId,
   createStorageAdapter,
   type MarkdownDocument,
   type WorkspaceFolder,
@@ -98,7 +99,7 @@ export function App() {
       if (cancelled) return;
       if (!confirmDiscardRef.current()) return;
       setDoc({
-        id: `doc-${Date.now()}`,
+        id: createDocumentId(),
         name: payload.name,
         content: payload.content,
         path: payload.path,
@@ -129,7 +130,7 @@ export function App() {
         content: string;
       }>('open-file', (event) => {
         applyOpenedFile(event.payload);
-      });
+      }, { target: 'main' });
     })();
 
     return () => {
@@ -146,7 +147,7 @@ export function App() {
   const handleNew = useCallback(() => {
     if (!confirmDiscardIfDirty()) return;
     setDoc({
-      id: `doc-${Date.now()}`,
+      id: createDocumentId(),
       name: 'untitled.md',
       content: '# 新筆記\n\n',
     });
@@ -170,6 +171,10 @@ export function App() {
   const handleSave = useCallback(async () => {
     try {
       const saved = await adapter.saveFile(doc);
+      if (!saved) {
+        setStatusMessage('已取消儲存');
+        return;
+      }
       setDoc(saved);
       setIsDirty(false);
       setStatusMessage(`已儲存 ${saved.name}`);
@@ -181,7 +186,10 @@ export function App() {
   const handleSaveAs = useCallback(async () => {
     try {
       const saved = await adapter.saveFileAs(doc);
-      if (!saved) return;
+      if (!saved) {
+        setStatusMessage('已取消儲存');
+        return;
+      }
       setDoc(saved);
       setIsDirty(false);
       setStatusMessage(`已另存為 ${saved.name}`);
@@ -256,6 +264,7 @@ export function App() {
           snippets.push(result.markdown);
           if (result.savedToDisk) savedCount += 1;
         }
+        if (editorViewRef.current !== view) return;
         const insertText = `\n${snippets.join('\n')}\n`;
         const { from, to } = view.state.selection.main;
         view.dispatch({
@@ -468,6 +477,7 @@ export function App() {
             style={{ display: viewMode === 'preview' ? 'none' : 'flex' }}
           >
             <Editor
+              docId={doc.id}
               value={doc.content}
               theme={theme}
               onChange={handleChange}

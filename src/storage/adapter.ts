@@ -1,3 +1,5 @@
+import type { FlatFileEntry } from '../core/fileTree';
+
 export interface MarkdownDocument {
   id: string;
   name: string;
@@ -6,12 +8,28 @@ export interface MarkdownDocument {
   handle?: FileSystemFileHandle;
 }
 
+export interface WorkspaceFolder {
+  name: string;
+  rootPath?: string;
+  files: FlatFileEntry[];
+  dirHandle?: FileSystemDirectoryHandle;
+}
+
 export interface StorageAdapter {
   readonly kind: 'browser' | 'tauri';
   openFile(): Promise<MarkdownDocument | null>;
   saveFile(doc: MarkdownDocument): Promise<MarkdownDocument>;
   saveFileAs(doc: MarkdownDocument): Promise<MarkdownDocument | null>;
+  openFolder(): Promise<WorkspaceFolder | null>;
+  refreshFolder(folder: WorkspaceFolder): Promise<WorkspaceFolder>;
+  readWorkspaceFile(file: FlatFileEntry): Promise<MarkdownDocument>;
+  createWorkspaceFile(
+    folder: WorkspaceFolder,
+    filename: string,
+  ): Promise<{ doc: MarkdownDocument; folder: WorkspaceFolder }>;
 }
+
+const IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'target', '.next']);
 
 function createId(): string {
   return `doc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -22,6 +40,22 @@ function extractFileName(filePath: string): string {
   return parts[parts.length - 1] || 'untitled.md';
 }
 
+function isMarkdownName(name: string): boolean {
+  const lower = name.toLowerCase();
+  return lower.endsWith('.md') || lower.endsWith('.markdown') || lower.endsWith('.txt');
+}
+
+function normalizeNewFilename(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes('/') || trimmed.includes('\\') || trimmed.includes('..')) {
+    throw new Error('檔名不可空白或包含路徑字元');
+  }
+  const lower = trimmed.toLowerCase();
+  return lower.endsWith('.md') || lower.endsWith('.markdown')
+    ? trimmed
+    : `${trimmed}.md`;
+}
+
 function hasFileSystemAccess(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -30,13 +64,47 @@ function hasFileSystemAccess(): boolean {
   );
 }
 
+function hasDirectoryPicker(): boolean {
+  return typeof window !== 'undefined' && 'showDirectoryPicker' in window;
+}
+
 function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
+async function scanDirectoryHandle(
+  dir: FileSystemDirectoryHandle,
+  prefix = '',
+): Promise<FlatFileEntry[]> {
+  const results: FlatFileEntry[] = [];
+  const entries = (dir as unknown as {
+    values: () => AsyncIterable<FileSystemHandle>;
+  }).values();
+
+  for await (const handle of entries) {
+    if (handle.kind === 'directory') {
+      if (IGNORED_DIRS.has(handle.name)) continue;
+      const subPrefix = prefix ? `${prefix}/${handle.name}` : handle.name;
+      const subFiles = await scanDirectoryHandle(
+        handle as FileSystemDirectoryHandle,
+        subPrefix,
+      );
+      results.push(...subFiles);
+    } else if (handle.kind === 'file' && isMarkdownName(handle.name)) {
+      const relativePath = prefix ? `${prefix}/${handle.name}` : handle.name;
+      results.push({
+        name: handle.name,
+        relativePath,
+        handle: handle as FileSystemFileHandle,
+      });
+    }
+  }
+  return results;
+}
+
 /**
  * 瀏覽器端實作（Docker 開發期與 Web/PWA 使用）。
- * 優先採用 File System Access API 直接讀寫本機 .md 檔；
+ * 優先採用 File System Access API 直接讀寫本機 .md 檔與資料夾；
  * 不支援時自動降級為 <input type="file"> 與 Blob 下載。
  */
 export class BrowserStorageAdapter implements StorageAdapter {
@@ -147,36 +215,109 @@ export class BrowserStorageAdapter implements StorageAdapter {
     URL.revokeObjectURL(url);
     return doc;
   }
+
+  async openFolder(): Promise<WorkspaceFolder | null> {
+    if (!hasDirectoryPicker()) {
+      throw new Error('此瀏覽器不支援開啟資料夾，請改用 Chrome / Edge 或 macOS 桌面版');
+    }
+    try {
+      const dirHandle = await (window as unknown as {
+        showDirectoryPicker: (options?: unknown) => Promise<FileSystemDirectoryHandle>;
+      }).showDirectoryPicker({ mode: 'readwrite' });
+      const files = await scanDirectoryHandle(dirHandle);
+      return {
+        name: dirHandle.name,
+        files,
+        dirHandle,
+      };
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return null;
+      }
+      throw err;
+    }
+  }
+
+  async refreshFolder(folder: WorkspaceFolder): Promise<WorkspaceFolder> {
+    if (!folder.dirHandle) return folder;
+    const files = await scanDirectoryHandle(folder.dirHandle);
+    return { ...folder, files };
+  }
+
+  async readWorkspaceFile(file: FlatFileEntry): Promise<MarkdownDocument> {
+    if (!file.handle) {
+      throw new Error('找不到檔案控制項');
+    }
+    const f = await file.handle.getFile();
+    const content = await f.text();
+    return {
+      id: createId(),
+      name: f.name,
+      content,
+      handle: file.handle,
+    };
+  }
+
+  async createWorkspaceFile(
+    folder: WorkspaceFolder,
+    filename: string,
+  ): Promise<{ doc: MarkdownDocument; folder: WorkspaceFolder }> {
+    if (!folder.dirHandle) {
+      throw new Error('尚未開啟資料夾');
+    }
+    const finalName = normalizeNewFilename(filename);
+    const fileHandle = await folder.dirHandle.getFileHandle(finalName, {
+      create: true,
+    });
+    const title = finalName.replace(/\.(md|markdown)$/i, '');
+    const initialContent = `# ${title}\n\n`;
+    const writable = await fileHandle.createWritable();
+    await writable.write(initialContent);
+    await writable.close();
+
+    const updatedFolder = await this.refreshFolder(folder);
+    return {
+      doc: {
+        id: createId(),
+        name: finalName,
+        content: initialContent,
+        handle: fileHandle,
+      },
+      folder: updatedFolder,
+    };
+  }
 }
 
 /**
  * Tauri v2 桌面端實作（macOS 原生 .app 使用）。
- * 透過動態 import 避免在純瀏覽器 / Docker 開發環境耦合原生套件。
  */
 export class TauriStorageAdapter implements StorageAdapter {
   readonly kind = 'tauri' as const;
 
   async openFile(): Promise<MarkdownDocument | null> {
-    const [{ open }, { readTextFile }] = await Promise.all([
+    const [{ open }, { invoke }] = await Promise.all([
       import('@tauri-apps/plugin-dialog'),
-      import('@tauri-apps/plugin-fs'),
+      import('@tauri-apps/api/core'),
     ]);
 
     const selected = await open({
       multiple: false,
       directory: false,
-      filters: [
-        { name: 'Markdown', extensions: ['md', 'markdown', 'txt'] },
-      ],
+      filters: [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }],
     });
     if (!selected || Array.isArray(selected)) return null;
 
-    const content = await readTextFile(selected);
+    const payload = await invoke<{
+      path: string;
+      name: string;
+      content: string;
+    }>('read_markdown_file', { path: selected });
+
     return {
       id: createId(),
-      name: extractFileName(selected),
-      content,
-      path: selected,
+      name: payload.name,
+      content: payload.content,
+      path: payload.path,
     };
   }
 
@@ -211,6 +352,86 @@ export class TauriStorageAdapter implements StorageAdapter {
       ...doc,
       name: extractFileName(targetPath),
       path: targetPath,
+    };
+  }
+
+  async openFolder(): Promise<WorkspaceFolder | null> {
+    const [{ open }, { invoke }] = await Promise.all([
+      import('@tauri-apps/plugin-dialog'),
+      import('@tauri-apps/api/core'),
+    ]);
+
+    const selected = await open({
+      multiple: false,
+      directory: true,
+    });
+    if (!selected || Array.isArray(selected)) return null;
+
+    const files = await invoke<FlatFileEntry[]>('list_markdown_files', {
+      root: selected,
+    });
+
+    return {
+      name: extractFileName(selected),
+      rootPath: selected,
+      files,
+    };
+  }
+
+  async refreshFolder(folder: WorkspaceFolder): Promise<WorkspaceFolder> {
+    if (!folder.rootPath) return folder;
+    const { invoke } = await import('@tauri-apps/api/core');
+    const files = await invoke<FlatFileEntry[]>('list_markdown_files', {
+      root: folder.rootPath,
+    });
+    return { ...folder, files };
+  }
+
+  async readWorkspaceFile(file: FlatFileEntry): Promise<MarkdownDocument> {
+    if (!file.path) {
+      throw new Error('找不到檔案路徑');
+    }
+    const { invoke } = await import('@tauri-apps/api/core');
+    const payload = await invoke<{
+      path: string;
+      name: string;
+      content: string;
+    }>('read_markdown_file', { path: file.path });
+
+    return {
+      id: createId(),
+      name: payload.name,
+      content: payload.content,
+      path: payload.path,
+    };
+  }
+
+  async createWorkspaceFile(
+    folder: WorkspaceFolder,
+    filename: string,
+  ): Promise<{ doc: MarkdownDocument; folder: WorkspaceFolder }> {
+    if (!folder.rootPath) {
+      throw new Error('尚未開啟資料夾');
+    }
+    const { invoke } = await import('@tauri-apps/api/core');
+    const payload = await invoke<{
+      path: string;
+      name: string;
+      content: string;
+    }>('create_markdown_file', {
+      root: folder.rootPath,
+      filename,
+    });
+
+    const updatedFolder = await this.refreshFolder(folder);
+    return {
+      doc: {
+        id: createId(),
+        name: payload.name,
+        content: payload.content,
+        path: payload.path,
+      },
+      folder: updatedFolder,
     };
   }
 }

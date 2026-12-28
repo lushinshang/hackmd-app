@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { Editor } from './components/Editor';
 import { Preview } from './components/Preview';
+import { Sidebar } from './components/Sidebar';
 import { WELCOME_MARKDOWN } from './core/sample';
 import { renderMarkdown } from './core/markdown';
+import type { FlatFileEntry } from './core/fileTree';
 import { buildStandaloneHtml, downloadTextFile } from './core/exportHtml';
 import {
   createStorageAdapter,
   type MarkdownDocument,
+  type WorkspaceFolder,
 } from './storage/adapter';
 
 type ViewMode = 'edit' | 'split' | 'preview';
@@ -32,7 +35,9 @@ export function App() {
   const [isDirty, setIsDirty] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [theme, setTheme] = useState<ThemeMode>(loadInitialTheme);
-  const [statusMessage, setStatusMessage] = useState('就緒（Phase 2A）');
+  const [folder, setFolder] = useState<WorkspaceFolder | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('就緒（Phase 3-1）');
 
   const editorViewRef = useRef<EditorView | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
@@ -168,6 +173,60 @@ export function App() {
     }
   }, [adapter, doc]);
 
+  const handleOpenFolder = useCallback(async () => {
+    try {
+      const opened = await adapter.openFolder();
+      if (!opened) return;
+      setFolder(opened);
+      setSidebarOpen(true);
+      setStatusMessage(`已開啟資料夾「${opened.name}」（${opened.files.length} 個檔案）`);
+    } catch (err) {
+      setStatusMessage(`開啟資料夾失敗：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, [adapter]);
+
+  const handleRefreshFolder = useCallback(async () => {
+    if (!folder) return;
+    try {
+      const refreshed = await adapter.refreshFolder(folder);
+      setFolder(refreshed);
+      setStatusMessage(`已重新整理（${refreshed.files.length} 個檔案）`);
+    } catch (err) {
+      setStatusMessage(`重新整理失敗：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, [adapter, folder]);
+
+  const handleSelectWorkspaceFile = useCallback(
+    async (file: FlatFileEntry) => {
+      if (!confirmDiscardIfDirty()) return;
+      try {
+        const opened = await adapter.readWorkspaceFile(file);
+        setDoc(opened);
+        setIsDirty(false);
+        setStatusMessage(`已開啟 ${file.relativePath}`);
+      } catch (err) {
+        setStatusMessage(`開啟失敗：${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    [adapter, confirmDiscardIfDirty],
+  );
+
+  const handleCreateWorkspaceFile = useCallback(async () => {
+    if (!folder) return;
+    if (!confirmDiscardIfDirty()) return;
+    const filename = window.prompt('請輸入新筆記檔名（會自動補上 .md）：', 'note.md');
+    if (!filename) return;
+    try {
+      const result = await adapter.createWorkspaceFile(folder, filename);
+      setFolder(result.folder);
+      setDoc(result.doc);
+      setIsDirty(false);
+      setStatusMessage(`已建立 ${result.doc.name}`);
+    } catch (err) {
+      setStatusMessage(`建立失敗：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, [adapter, confirmDiscardIfDirty, folder]);
+
   const handleExportHtml = useCallback(() => {
     const bodyHtml =
       previewRef.current?.querySelector('.markdown-body')?.innerHTML ??
@@ -245,6 +304,14 @@ export function App() {
     <div className="app-shell">
       <header className="toolbar">
         <div className="toolbar-group">
+          <button
+            type="button"
+            className={sidebarOpen ? 'active-subtle' : ''}
+            onClick={() => setSidebarOpen((prev) => !prev)}
+            title="顯示／隱藏側欄"
+          >
+            側欄
+          </button>
           <span className="brand">HackMD Local</span>
           <span className="doc-name" title={doc.name}>
             {doc.name}
@@ -253,6 +320,9 @@ export function App() {
         </div>
 
         <div className="toolbar-group">
+          <button type="button" onClick={handleOpenFolder}>
+            資料夾
+          </button>
           <button type="button" onClick={handleNew}>
             新建
           </button>
@@ -308,37 +378,51 @@ export function App() {
         </div>
       </header>
 
-      <main className={`workspace mode-${viewMode}`}>
-        <section
-          className="pane editor-pane"
-          aria-label="Markdown 編輯區"
-          style={{ display: viewMode === 'preview' ? 'none' : 'flex' }}
-        >
-          <Editor
-            value={doc.content}
-            theme={theme}
-            onChange={handleChange}
-            onSave={handleSave}
-            onViewReady={(v) => {
-              editorViewRef.current = v;
-            }}
-            onScroll={handleEditorScroll}
+      <div className="workspace-container">
+        {sidebarOpen && (
+          <Sidebar
+            folder={folder}
+            activePath={doc.path}
+            activeName={doc.name}
+            onOpenFolder={handleOpenFolder}
+            onRefreshFolder={handleRefreshFolder}
+            onCreateFile={handleCreateWorkspaceFile}
+            onSelectFile={handleSelectWorkspaceFile}
           />
-        </section>
+        )}
 
-        <section
-          className="pane preview-wrapper"
-          aria-label="Markdown 預覽區"
-          style={{ display: viewMode === 'edit' ? 'none' : 'flex' }}
-        >
-          <Preview
-            source={doc.content}
-            previewRef={previewRef}
-            theme={theme}
-            onScroll={handlePreviewScroll}
-          />
-        </section>
-      </main>
+        <main className={`workspace mode-${viewMode}`}>
+          <section
+            className="pane editor-pane"
+            aria-label="Markdown 編輯區"
+            style={{ display: viewMode === 'preview' ? 'none' : 'flex' }}
+          >
+            <Editor
+              value={doc.content}
+              theme={theme}
+              onChange={handleChange}
+              onSave={handleSave}
+              onViewReady={(v) => {
+                editorViewRef.current = v;
+              }}
+              onScroll={handleEditorScroll}
+            />
+          </section>
+
+          <section
+            className="pane preview-wrapper"
+            aria-label="Markdown 預覽區"
+            style={{ display: viewMode === 'edit' ? 'none' : 'flex' }}
+          >
+            <Preview
+              source={doc.content}
+              previewRef={previewRef}
+              theme={theme}
+              onScroll={handlePreviewScroll}
+            />
+          </section>
+        </main>
+      </div>
 
       <footer className="statusbar">
         <span>{statusMessage}</span>

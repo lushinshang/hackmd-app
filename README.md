@@ -29,7 +29,7 @@
 
 ### 桌面與工作區整合
 - **Storage Adapter 自動切換**：瀏覽器／Docker 環境用 `BrowserStorageAdapter`，macOS 原生 App 自動啟用 `TauriStorageAdapter`
-- **macOS 檔案關聯**：支援 Finder 雙擊 `.md` / `.markdown` 檔直接以 `HackMD Local` 開啟並安全寫回（含冷啟動與熱啟動 `open-file` 通知）
+- **macOS 檔案關聯**：支援 Finder 雙擊 `.md` / `.markdown` / `.srt` 檔直接以 `HackMD Local` 開啟並安全寫回（含冷啟動與熱啟動 `open-file` 通知；對話框亦支援開啟 `.txt`）
 - **左側資料夾工作區（Phase 3-1）**：樹狀目錄、摺疊／展開、反白目前開啟檔、重新整理、新建筆記
 - **快速切換與全文搜尋（Phase 3-2）**：`Cmd/Ctrl + K` / `Cmd/Ctrl + P` 彈出 Command Palette，支援檔名即時篩選與防抖全文搜尋（顯示命中行號與摘要）
 - **剪貼簿貼圖／拖曳插圖（Phase 3-3）**：自動寫入筆記旁的 `assets/` 資料夾（`png`/`jpg`/`jpeg`/`webp`/`gif`/`bmp`/`tiff`），預覽區離線轉成 Base64 `data:` URL 顯示

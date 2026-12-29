@@ -13,7 +13,7 @@ export function buildStandaloneHtml(
   theme: ThemeMode,
 ): string {
   const isDark = theme === 'dark';
-  const title = escapeTitle(docName.replace(/\.(md|markdown|txt)$/i, '') || 'HackMD Note');
+  const title = escapeTitle(docName.replace(/\.(md|markdown|txt|srt)$/i, '') || 'HackMD Note');
 
   return `<!doctype html>
 <html lang="zh-Hant">

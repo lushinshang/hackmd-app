@@ -288,7 +288,7 @@ export function App() {
       previewRef.current?.querySelector('.markdown-body')?.innerHTML ??
       renderMarkdown(doc.content);
     const fullHtml = buildStandaloneHtml(doc.name, bodyHtml, theme);
-    const exportName = `${doc.name.replace(/\.(md|markdown|txt)$/i, '') || 'note'}.html`;
+    const exportName = `${doc.name.replace(/\.(md|markdown|txt|srt)$/i, '') || 'note'}.html`;
     downloadTextFile(exportName, fullHtml, 'text/html;charset=utf-8');
     setStatusMessage(`已匯出 ${exportName}`);
   }, [doc.content, doc.name, theme]);

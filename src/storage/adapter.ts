@@ -82,7 +82,12 @@ function extractFileName(filePath: string): string {
 
 function isMarkdownName(name: string): boolean {
   const lower = name.toLowerCase();
-  return lower.endsWith('.md') || lower.endsWith('.markdown') || lower.endsWith('.txt');
+  return (
+    lower.endsWith('.md') ||
+    lower.endsWith('.markdown') ||
+    lower.endsWith('.txt') ||
+    lower.endsWith('.srt')
+  );
 }
 
 function normalizeNewFilename(raw: string): string {
@@ -163,8 +168,8 @@ export class BrowserStorageAdapter implements StorageAdapter {
           multiple: false,
           types: [
             {
-              description: 'Markdown 檔案',
-              accept: { 'text/markdown': ['.md', '.markdown', '.txt'] },
+              description: 'Markdown / 文字 / SRT 檔案',
+              accept: { 'text/markdown': ['.md', '.markdown', '.txt', '.srt'] },
             },
           ],
         });
@@ -187,7 +192,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
     return new Promise((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';
-      input.accept = '.md,.markdown,.txt,text/markdown,text/plain';
+      input.accept = '.md,.markdown,.txt,.srt,text/markdown,text/plain,application/x-subrip';
       input.onchange = async () => {
         const file = input.files?.[0];
         if (!file) {

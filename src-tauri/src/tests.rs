@@ -230,3 +230,44 @@ fn search_charges_actual_bytes_even_for_invalid_utf8_and_skips_oversized_files()
     assert_eq!(hits[0].name, "c.md");
     assert_eq!(search_files(&scope, files, "筆", 50, 11).len(), 2);
 }
+
+#[test]
+fn srt_files_are_supported_with_existing_security_boundaries() {
+    let dir = TestDir::new();
+    let scope = AuthorizedScope::default();
+    let srt = dir.0.join("demo.srt");
+    let upper = dir.0.join("CAPS.SRT");
+    let srt_content = "1\n00:00:01,000 --> 00:00:02,000\n字幕測試\n";
+    fs::write(&srt, srt_content).unwrap();
+    fs::write(&upper, srt_content).unwrap();
+
+    assert!(is_markdown_ext(&srt));
+    assert!(is_markdown_ext(&upper));
+    assert_eq!(scope.open_selected(&srt).unwrap().content, srt_content);
+    scope.save_selected(&srt, "更新字幕").unwrap();
+    assert_eq!(fs::read_to_string(&srt).unwrap(), "更新字幕");
+
+    let files = collect_markdown_files(&dir.0);
+    assert_eq!(files.len(), 2);
+    assert!(files.iter().any(|f| f.name == "demo.srt"));
+    assert!(files.iter().any(|f| f.name == "CAPS.SRT"));
+
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    let has_srt_assoc = config["bundle"]["fileAssociations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|entry| {
+            entry["ext"]
+                .as_array()
+                .map(|exts| exts.iter().any(|e| e.as_str() == Some("srt")))
+                .unwrap_or(false)
+        });
+    assert!(has_srt_assoc);
+
+    let big = dir.0.join("big.srt");
+    let f = fs::File::create(&big).unwrap();
+    f.set_len(MAX_BYTES + 1).unwrap();
+    assert!(scope.open_selected(&big).unwrap_err().contains("10 MB"));
+}

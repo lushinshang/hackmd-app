@@ -106,7 +106,7 @@ fn encode_base64(input: &[u8]) -> String {
 fn is_markdown_ext(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
-        .map(|e| matches!(e.to_ascii_lowercase().as_str(), "md" | "markdown" | "txt"))
+        .map(|e| matches!(e.to_ascii_lowercase().as_str(), "md" | "markdown" | "txt" | "srt"))
         .unwrap_or(false)
 }
 
@@ -160,7 +160,7 @@ impl AuthorizedScope {
         }
         drop(state);
         if !is_markdown_ext(path) {
-            return Err("僅支援 .md / .markdown / .txt 檔案".into());
+            return Err("僅支援 .md / .markdown / .txt / .srt 檔案".into());
         }
         check_file_path(path)
     }
@@ -225,7 +225,7 @@ fn check_file_path(path: &Path) -> Result<(), String> {
 
 fn selected_markdown_path(path: &Path) -> Result<PathBuf, String> {
     if !is_markdown_ext(path) {
-        return Err("僅支援 .md / .markdown / .txt 檔案".into());
+        return Err("僅支援 .md / .markdown / .txt / .srt 檔案".into());
     }
     let parent = path
         .parent()
@@ -355,7 +355,7 @@ async fn open_markdown_dialog(
     let selected = app
         .dialog()
         .file()
-        .add_filter("Markdown", &["md", "markdown", "txt"])
+        .add_filter("Markdown / Text / SRT", &["md", "markdown", "txt", "srt"])
         .blocking_pick_file();
     selected
         .map(|file| scope.open_selected(&dialog_path(file)?))

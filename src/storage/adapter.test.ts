@@ -109,3 +109,26 @@ describe('內嵌圖片的 UTF-8 位元組上限', () => {
     },
   );
 });
+
+describe('.srt 字幕檔支援', () => {
+  it('瀏覽器版開檔接受 .srt 並能載入內容', async () => {
+    const srtContent = '1\n00:00:01,000 --> 00:00:03,000\n你好世界\n';
+    const showOpenFilePicker = vi.fn().mockResolvedValue([
+      { getFile: async () => ({ name: 'demo.srt', text: async () => srtContent }) },
+    ]);
+    vi.stubGlobal('showOpenFilePicker', showOpenFilePicker);
+    vi.stubGlobal('showSaveFilePicker', vi.fn());
+    const opened = await new BrowserStorageAdapter().openFile();
+    expect(showOpenFilePicker).toHaveBeenCalledWith(
+      expect.objectContaining({
+        types: [
+          expect.objectContaining({
+            accept: { 'text/markdown': ['.md', '.markdown', '.txt', '.srt'] },
+          }),
+        ],
+      }),
+    );
+    expect(opened?.name).toBe('demo.srt');
+    expect(opened?.content).toBe(srtContent);
+  });
+});

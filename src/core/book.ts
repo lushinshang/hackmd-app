@@ -19,7 +19,7 @@ export function buildBookChaptersFromFiles(
       a.relativePath.localeCompare(b.relativePath, 'zh-Hant', { numeric: true }),
     )
     .map((entry) => ({
-      title: entry.name.replace(/\.(md|markdown|txt)$/i, ''),
+      title: entry.name.replace(/\.(md|markdown|txt|srt)$/i, ''),
       relativePath: entry.relativePath,
       entry,
     }));

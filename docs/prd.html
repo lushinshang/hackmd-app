@@ -4,59 +4,92 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PRD｜HackMD Local 產品需求文件</title>
+  <script>
+    (function () {
+      var s = localStorage.getItem('docs-theme');
+      var t = (s === 'dark' || s === 'light') ? s : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
   <style>
     :root {
       color-scheme: light;
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #1e293b;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --accent: #2563eb;
-      --accent-soft: #eff6ff;
-      --ok: #059669;
-      --ok-soft: #ecfdf5;
+      --bg: #f8fafc; --card: #ffffff; --surface: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1; --border-soft: #e2e8f0;
+      --accent: #2563eb; --accent-soft: #eff6ff;
+      --purple: #6d28d9; --purple-soft: #f5f3ff;
+      --ok: #047857; --ok-soft: #ecfdf5;
+      --warn: #b45309; --warn-soft: #fffbeb;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 20px rgba(15, 23, 42, 0.04);
     }
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --bg: #0f172a;
-      --card: #1e293b;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --border: #334155;
-      --accent: #60a5fa;
-      --accent-soft: rgba(59, 130, 246, 0.16);
-      --ok: #34d399;
-      --ok-soft: rgba(16, 185, 129, 0.16);
+      --bg: #0b1120; --card: #111827; --surface: #1e293b;
+      --text: #e2e8f0; --muted: #94a3b8; --border: #334155; --border-soft: #1f2937;
+      --accent: #60a5fa; --accent-soft: rgba(59, 130, 246, 0.16);
+      --purple: #a78bfa; --purple-soft: rgba(139, 92, 246, 0.18);
+      --ok: #34d399; --ok-soft: rgba(16, 185, 129, 0.16);
+      --warn: #fbbf24; --warn-soft: rgba(245, 158, 11, 0.16);
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.75; }
-    .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-    .brand { font-weight: 700; color: var(--text); text-decoration: none; }
-    .nav { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 4px 10px; border-radius: 6px; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.72; }
+    h1, h2, h3 { scroll-margin-top: 72px; }
+    .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--border-soft); }
+    .brand { font-weight: 700; color: var(--text); text-decoration: none; white-space: nowrap; }
+    .nav { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 6px 10px; border-radius: 6px; white-space: nowrap; }
     .nav a:hover, .nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-    .theme-btn { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
-    main { max-width: 900px; margin: 0 auto; padding: 28px 20px 64px; }
-    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 20px; }
-    h1 { margin: 0 0 8px; font-size: 28px; }
-    h2 { margin: 0 0 12px; font-size: 20px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
-    h3 { margin: 18px 0 8px; font-size: 16px; }
+    .theme-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    main { max-width: 960px; margin: 0 auto; padding: 28px 20px 64px; }
+    .panel { background: var(--card); border: 1px solid var(--border-soft); border-radius: 14px; padding: 24px; margin-bottom: 20px; box-shadow: var(--shadow); }
+    h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.25; }
+    h2 { margin: 0 0 12px; font-size: 20px; padding-bottom: 8px; border-bottom: 1px solid var(--border-soft); }
     p { margin: 8px 0; }
     ul { margin: 8px 0; padding-left: 20px; }
-    li { margin: 4px 0; }
+    li { margin: 5px 0; }
     .subtitle { color: var(--muted); margin: 0; font-size: 14px; }
     .card-list { display: grid; gap: 12px; }
-    .item-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; background: var(--bg); }
-    .item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
-    .pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-weight: 600; }
-    code { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 0.9em; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); }
+    .item-card { border: 1px solid var(--border-soft); border-radius: 10px; padding: 14px 16px; background: var(--bg); transition: border-color 0.2s, box-shadow 0.2s; }
+    .item-card.is-highlighted { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    .pill { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+    .pill-warn { background: var(--warn-soft); color: var(--warn); }
+    .pill-info { background: var(--accent-soft); color: var(--accent); }
+    .adr-meta { display: grid; gap: 4px; font-size: 13.5px; color: var(--muted); margin-top: 6px; }
+    .adr-meta strong { color: var(--text); }
+    code { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 0.9em; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); }
+    .diagram-box { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); padding: 14px; margin: 12px 0 18px; }
+    .diagram-svg { width: 100%; height: auto; display: block; }
+    .svg-node { cursor: pointer; outline: none; }
+    .svg-node:hover rect, .svg-node:focus-visible rect { stroke: var(--accent); stroke-width: 2.5; }
+    .edge-flow { stroke-dasharray: 6 5; animation: flowDash 1.6s linear infinite; }
+    .pulse-ring { animation: pulseRing 2.2s ease-in-out infinite; }
+    @keyframes flowDash { to { stroke-dashoffset: -22; } }
+    @keyframes pulseRing { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .edge-flow, .pulse-ring { animation: none !important; stroke-dasharray: none !important; }
+    }
+    .diagram-caption { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--border-soft); font-size: 13px; color: var(--muted); }
+    .diagram-caption strong { color: var(--text); }
+    .compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+    .compare-card { background: var(--bg); border: 1px solid var(--border-soft); border-radius: 10px; padding: 14px; font-size: 14px; }
+    .compare-card strong { display: block; color: var(--accent); margin-bottom: 4px; }
+    .page-footer { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-soft); font-size: 14px; }
+    .page-footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    @media (max-width: 640px) {
+      .topbar { padding: 8px 12px; }
+      main { padding: 16px 12px 48px; }
+      .panel { padding: 18px 16px; }
+      h1 { font-size: 24px; }
+    }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="index.html">HackMD Local 文件中心</a>
-    <nav class="nav">
+    <a class="brand" href="index.html">HackMD Local</a>
+    <nav class="nav" aria-label="主要導覽">
       <a href="index.html">總覽</a>
       <a class="active" href="prd.html">PRD</a>
       <a href="sdd.html">SDD</a>
@@ -69,82 +102,143 @@
   <main>
     <section class="panel">
       <h1>產品需求文件（PRD）</h1>
-      <p class="subtitle">產品名稱：HackMD Local · 版本：v0.2.0 · 日期：2026-12-28 · 定位：單人本機離線優先 Markdown 編輯器</p>
+      <p class="subtitle">產品：HackMD Local · 程式碼基準：<code>19ebaf4</code> · 文件更新：2026-12-29 · 定位：單人本機離線優先 Markdown 編輯器</p>
     </section>
 
     <section class="panel">
-      <h2>1. 背景與核心問題</h2>
-      <p>技術筆記與學習紀錄常需要像 HackMD 一樣好用的編輯體驗（即時雙欄預覽、Mermaid 圖表、KaTeX 公式、提示區塊、`[TOC]`、簡報與書本模式），但在處理本機檔案、機敏筆記或離線環境時，雲端平台存在以下限制：</p>
-      <ul>
-        <li>依賴網路與帳號，離線無法順暢寫作。</li>
-        <li>筆記存於雲端或專有資料庫，不利於直接用 Git、Finder 或其他工具備份管理。</li>
-        <li>Electron 桌面編輯器包體肥大（100–200+ MB）、記憶體佔用高。</li>
-        <li>希望開發環境乾淨隔離於 Docker 內，避免污染 MacBook Pro 宿主機。</li>
-      </ul>
+      <h2>1. 背景、痛點與差異化定位</h2>
+      <p>技術筆記常需要 HackMD 熟悉的編輯體驗（雙欄即時預覽、Mermaid、KaTeX、提示區塊、<code>[TOC]</code>、簡報與書本模式），但在處理本機機敏筆記或斷網環境時，雲端平台受限於網路、帳號與資料託管。</p>
+      <div class="compare-grid">
+        <div class="compare-card"><strong>相較雲端 HackMD</strong>免帳號登入、斷網可寫、檔案直接由 Git 與 Finder 管理，沒有平台鎖定。</div>
+        <div class="compare-card"><strong>相較大型編輯器套件</strong>專注 HackMD 語法與簡報／書本檢視；Apple Silicon <code>.app</code> 實測 14.95 MB，啟動輕量。</div>
+        <div class="compare-card"><strong>相較黑箱自製工具</strong>開發環境隔離於 Docker，前後端授權邊界與資安審查結果完全公開可追溯。</div>
+      </div>
     </section>
 
     <section class="panel">
-      <h2>2. 產品目標與決策</h2>
+      <h2>2. 關鍵架構決策紀錄（ADR）</h2>
+      <p class="subtitle">將專案定案的產品與技術選擇攤開說明：為何選、放棄了什麼、付出什麼代價與何時重新評估。</p>
       <div class="card-list">
         <div class="item-card">
-          <div class="item-head"><strong>目標 1｜核心進容器，外殼留宿主機</strong><span class="pill">已確認（1B）</span></div>
-          <p>編輯器核心在 Docker（Node 22 LTS）開發與測試；MacBook Pro 宿主機以 Tauri v2 封裝原生 <code>.app</code>（約 15 MB）。</p>
+          <div class="item-head"><strong>ADR-01｜核心進容器，桌面外殼留宿主機</strong><span class="pill">已採納</span></div>
+          <div class="adr-meta">
+            <div><strong>選定方案：</strong>Docker（Node 22 LTS）開發與驗證核心；宿主機 Tauri v2 封裝 macOS 原生 <code>.app</code>。</div>
+            <div><strong>放棄選項：</strong>純 Docker 打包 <code>.app</code>（<code>linux/arm64</code> 無法編譯 Cocoa / WKWebView / <code>codesign</code>）。</div>
+            <div><strong>代價／重評條件：</strong>打包需宿主機安裝 Rust 工具鏈；若未來改以 CI macOS runner 發行，可再抽離宿主機依賴。</div>
+          </div>
         </div>
         <div class="item-card">
-          <div class="item-head"><strong>目標 2｜直接讀寫本機 <code>.md</code> 檔</strong><span class="pill">已確認（21）</span></div>
-          <p>不使用封閉資料庫，所有筆記皆為標準 Markdown 檔案，截圖存放於筆記旁的 <code>assets/</code> 資料夾。</p>
+          <div class="item-head"><strong>ADR-02｜直接讀寫標準本機 <code>.md</code> 檔</strong><span class="pill">已採納</span></div>
+          <div class="adr-meta">
+            <div><strong>選定方案：</strong>不使用封閉資料庫；桌面版已存檔時截圖存入筆記旁 <code>assets/</code>，瀏覽器版一律內嵌 Base64。</div>
+            <div><strong>放棄選項：</strong>SQLite / IndexedDB 專有筆記庫（不利於 Git diff、備份與跨工具編輯）。</div>
+            <div><strong>代價／重評條件：</strong>需自行處理 symlink、路徑邊界與外部編輯器同時改檔衝突。</div>
+          </div>
         </div>
         <div class="item-card">
-          <div class="item-head"><strong>目標 3｜單人本機離線優先</strong><span class="pill">已確認（31）</span></div>
-          <p>無須帳號登入或同步伺服器，啟動即寫、斷網可用，並設為 macOS 預設 <code>.md</code> 開啟程式。</p>
+          <div class="item-head"><strong>ADR-03｜單人本機離線優先</strong><span class="pill">已採納</span></div>
+          <div class="adr-meta">
+            <div><strong>選定方案：</strong>無登入、無同步後端、無 HTTP API，專注單機可靠寫作。</div>
+            <div><strong>放棄選項：</strong>自建 OT / Yjs 多人即時協作伺服器（維運與資安邊界成本高）。</div>
+            <div><strong>代價／重評條件：</strong>若需跨裝置同步，交由使用者既有的 Git / iCloud Drive / Syncthing 處理。</div>
+          </div>
         </div>
       </div>
     </section>
 
     <section class="panel">
-      <h2>3. 目標使用者與情境</h2>
+      <h2>3. 目標使用者與核心旅程</h2>
       <ul>
-        <li><strong>工程師／自主學習者</strong>：每天需要寫技術筆記、畫 Mermaid 流程圖、貼截圖、記公式與表格。</li>
-        <li><strong>通勤／簡報需求</strong>：寫完筆記後一鍵切換成全螢幕簡報（<code>---</code> 分頁）或書本模式閱讀。</li>
-        <li><strong>重視隱私與資料掌控者</strong>：希望所有檔案留在本機磁碟，不被鎖定在特定 SaaS。</li>
+        <li><strong>工程師／自主學習者</strong>：每天撰寫技術筆記、畫 Mermaid 圖表、貼截圖、記公式與表格。</li>
+        <li><strong>離線移動工作者（MacBook）</strong>：在無網路環境下修改筆記，需要時切換成視窗內簡報或書本模式閱讀。</li>
+        <li><strong>重視隱私與掌控權者</strong>：要求原始檔案留在自己磁碟，清楚掌握哪些功能可能觸發外部連線。</li>
       </ul>
+      <p class="subtitle">主旅程：<strong>開啟檔案／資料夾 → 雙欄撰寫與貼圖 → 搜尋整理 → 儲存 → 簡報／書本／匯出</strong>。</p>
     </section>
 
     <section class="panel">
-      <h2>4. 分期功能需求與交付狀態</h2>
+      <h2>4. 分期路線圖與依賴關係（互動 SVG）</h2>
+      <p class="subtitle">點擊時間軸上任一階段節點，查看該期解決的核心痛點與前置依賴（實線箭頭代表「完成後才能解鎖」）。</p>
+      <div class="diagram-box">
+        <svg id="roadmapSvg" class="diagram-svg" viewBox="0 0 820 195" role="group" aria-labelledby="rmTitle rmDesc">
+          <title id="rmTitle">HackMD Local 分期演進路線圖</title>
+          <desc id="rmDesc">從 Phase 1 MVP、2A 語法、2B Tauri 封裝，延伸到 3-1 工作區、3-2 搜尋、3-3 貼圖、3-4 簡報、3-5 書本與雙輪資安修補。</desc>
+          <defs>
+            <marker id="rmArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--accent)" />
+            </marker>
+          </defs>
+
+          <!-- Main spine -->
+          <path d="M 105 56 L 160 56" stroke="var(--accent)" stroke-width="2" marker-end="url(#rmArrow)" class="edge-flow" />
+          <path d="M 275 56 L 330 56" stroke="var(--accent)" stroke-width="2" marker-end="url(#rmArrow)" class="edge-flow" />
+          <path d="M 445 56 L 500 56" stroke="var(--accent)" stroke-width="2" marker-end="url(#rmArrow)" class="edge-flow" />
+          <path d="M 557 84 L 557 104 L 105 104 L 105 122" stroke="var(--accent)" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-end="url(#rmArrow)" />
+          <path d="M 160 150 L 200 150" stroke="var(--accent)" stroke-width="2" marker-end="url(#rmArrow)" class="edge-flow" />
+          <path d="M 310 150 L 350 150" stroke="var(--accent)" stroke-width="2" marker-end="url(#rmArrow)" class="edge-flow" />
+          <path d="M 460 150 L 500 150" stroke="var(--accent)" stroke-width="2" marker-end="url(#rmArrow)" class="edge-flow" />
+          <path d="M 610 150 L 650 150" stroke="var(--ok)" stroke-width="2" marker-end="url(#rmArrow)" class="edge-flow" />
+
+          <g class="svg-node" tabindex="0" role="button" data-phase="p1" data-note="Phase 1（MVP）：建立 Docker Node 22 環境、CodeMirror 6、markdown-it、StorageAdapter 介面與雙欄同步捲動。">
+            <rect x="20" y="30" width="85" height="52" rx="8" fill="var(--card)" stroke="var(--ok)" stroke-width="1.8" />
+            <text x="62" y="53" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Phase 1</text>
+            <text x="62" y="70" text-anchor="middle" font-size="10" fill="var(--muted)">MVP 核心</text>
+          </g>
+          <g class="svg-node" tabindex="0" role="button" data-phase="p2a" data-note="Phase 2A（語法）：加入 highlight.js、KaTeX、Mermaid、提示區塊、[TOC]、Frontmatter、深淺色與匯出 HTML。">
+            <rect x="160" y="30" width="115" height="52" rx="8" fill="var(--card)" stroke="var(--ok)" stroke-width="1.8" />
+            <text x="217" y="53" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Phase 2A</text>
+            <text x="217" y="70" text-anchor="middle" font-size="10" fill="var(--muted)">HackMD 語法</text>
+          </g>
+          <g class="svg-node" tabindex="0" role="button" data-phase="p2b" data-note="Phase 2B（原生）：Tauri v2 封裝 macOS .app，支援 Finder 雙擊 .md 與安全寫回（commit 6f5351b）。">
+            <rect x="330" y="30" width="115" height="52" rx="8" fill="var(--purple-soft)" stroke="var(--purple)" stroke-width="1.8" />
+            <text x="387" y="53" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Phase 2B</text>
+            <text x="387" y="70" text-anchor="middle" font-size="10" fill="var(--muted)">Tauri .app</text>
+          </g>
+          <g class="svg-node" tabindex="0" role="button" data-phase="p31" data-note="Phase 3-1（工作區）：解鎖資料夾樹狀目錄與自然排序，是後續搜尋（3-2）與書本模式（3-5）的前置依賴。">
+            <rect x="500" y="30" width="115" height="52" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8" />
+            <text x="557" y="53" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Phase 3-1</text>
+            <text x="557" y="70" text-anchor="middle" font-size="10" fill="var(--muted)">資料夾工作區</text>
+          </g>
+
+          <g class="svg-node" tabindex="0" role="button" data-phase="p32" data-note="Phase 3-2（搜尋）：依賴工作區索引，提供 Cmd+K/P 檔名篩選與全文搜尋（至少 2 字元）。">
+            <rect x="45" y="124" width="115" height="52" rx="8" fill="var(--card)" stroke="var(--ok)" stroke-width="1.8" />
+            <text x="102" y="147" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Phase 3-2</text>
+            <text x="102" y="164" text-anchor="middle" font-size="10" fill="var(--muted)">快速搜尋</text>
+          </g>
+          <g class="svg-node" tabindex="0" role="button" data-phase="p33" data-note="Phase 3-3（貼圖）：桌面版已存檔寫入 assets/；未存檔與瀏覽器版內嵌 Base64（10 MB 總量上限）。">
+            <rect x="200" y="124" width="110" height="52" rx="8" fill="var(--card)" stroke="var(--ok)" stroke-width="1.8" />
+            <text x="255" y="147" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Phase 3-3</text>
+            <text x="255" y="164" text-anchor="middle" font-size="10" fill="var(--muted)">貼圖插圖</text>
+          </g>
+          <g class="svg-node" tabindex="0" role="button" data-phase="p34" data-note="Phase 3-4（簡報）：視窗內覆蓋層簡報模式，依 --- 分頁（保護 Frontmatter 與程式碼區塊）。">
+            <rect x="350" y="124" width="110" height="52" rx="8" fill="var(--card)" stroke="var(--ok)" stroke-width="1.8" />
+            <text x="405" y="147" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Phase 3-4</text>
+            <text x="405" y="164" text-anchor="middle" font-size="10" fill="var(--muted)">簡報模式</text>
+          </g>
+          <g class="svg-node" tabindex="0" role="button" data-phase="p35" data-note="Phase 3-5（書本）：優先解析 SUMMARY.md，否則依 relativePath 排序顯示多章節。">
+            <rect x="500" y="124" width="110" height="52" rx="8" fill="var(--card)" stroke="var(--ok)" stroke-width="1.8" />
+            <text x="555" y="147" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Phase 3-5</text>
+            <text x="555" y="164" text-anchor="middle" font-size="10" fill="var(--muted)">書本模式</text>
+          </g>
+          <g class="svg-node" tabindex="0" role="button" data-phase="sec" data-note="雙輪資安修補（818de5a → 19ebaf4）：導入 AuthorizedScope、CSP、on_navigation、原生確認與 Snapshot Guard。">
+            <rect x="650" y="124" width="145" height="52" rx="8" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.8" />
+            <text x="722" y="147" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">資安修補雙輪</text>
+            <text x="722" y="164" text-anchor="middle" font-size="10" fill="var(--warn)">818de5a · 19ebaf4</text>
+            <circle cx="663" cy="136" r="3.5" fill="var(--warn)" class="pulse-ring" />
+          </g>
+        </svg>
+        <div class="diagram-caption" id="roadmapCaption"><strong>提示：</strong>點選任一階段節點，下方會同步高亮對應交付說明。</div>
+      </div>
+
       <div class="card-list">
-        <div class="item-card">
-          <div class="item-head"><strong>Phase 1｜MVP 核心可用</strong><span class="pill">已完成</span></div>
-          <p>Docker Node 22 環境、CodeMirror 6、<code>markdown-it</code> + GFM + DOMPurify、編輯／雙欄／預覽三模式切換、<code>data-line</code> 同步捲動、StorageAdapter 介面。</p>
-        </div>
-        <div class="item-card">
-          <div class="item-head"><strong>Phase 2A｜HackMD 進階語法與輸出</strong><span class="pill">已完成</span></div>
-          <p><code>highlight.js</code>、KaTeX、Mermaid（錯誤隔離）、提示區塊、<code>[TOC]</code>、腳註、Emoji、YAML Frontmatter 卡片、深淺色主題切換、匯出獨立 HTML、列印／PDF。</p>
-        </div>
-        <div class="item-card">
-          <div class="item-head"><strong>Phase 2B｜Tauri v2 原生 macOS .app 封裝</strong><span class="pill">已完成</span></div>
-          <p>Apple Silicon 原生 <code>HackMD Local.app</code> 與 <code>.dmg</code>、自動切換 <code>TauriStorageAdapter</code>、macOS Finder 雙擊 <code>.md</code> 預設開啟與安全寫回。</p>
-        </div>
-        <div class="item-card">
-          <div class="item-head"><strong>Phase 3-1｜左側資料夾工作區</strong><span class="pill">已完成</span></div>
-          <p>開啟筆記資料夾、樹狀 <code>.md</code> 清單（自然排序）、摺疊／展開、反白當前檔案、新建筆記與重新整理。</p>
-        </div>
-        <div class="item-card">
-          <div class="item-head"><strong>Phase 3-2｜快速切換與全文搜尋</strong><span class="pill">已完成</span></div>
-          <p><code>Cmd/Ctrl+K</code> / <code>Cmd/Ctrl+P</code> Command Palette，支援檔名即時篩選與防抖全文搜尋（顯示命中行號與摘要）。</p>
-        </div>
-        <div class="item-card">
-          <div class="item-head"><strong>Phase 3-3｜剪貼簿貼圖與拖曳插圖</strong><span class="pill">已完成</span></div>
-          <p>攔截 <code>paste</code> / <code>drop</code> 圖片，已存檔筆記自動寫入 <code>assets/</code> 並離線預覽；未存檔筆記受 10 MB 總量保護。</p>
-        </div>
-        <div class="item-card">
-          <div class="item-head"><strong>Phase 3-4｜簡報模式（Slide Mode）</strong><span class="pill">已完成</span></div>
-          <p>零額外依賴，依 <code>---</code> 分頁（保護 Frontmatter 與程式碼區塊），支援方向鍵／空白鍵翻頁與進度條。</p>
-        </div>
-        <div class="item-card">
-          <div class="item-head"><strong>Phase 3-5｜書本模式（Book Mode）</strong><span class="pill">已完成</span></div>
-          <p>優先讀取 <code>SUMMARY.md</code> 目錄，否則自動依資料夾排序，支援多章節閱讀與上一章／下一章切換。</p>
-        </div>
+        <div class="item-card" data-card="p1"><div class="item-head"><strong>Phase 1｜MVP 核心可用</strong><span class="pill">已驗證（a370706）</span></div><p>Docker Node 22 環境、CodeMirror 6、<code>markdown-it</code> + GFM + DOMPurify、三欄模式切換、<code>data-line</code> 同步捲動、<code>StorageAdapter</code>。</p></div>
+        <div class="item-card" data-card="p2a"><div class="item-head"><strong>Phase 2A｜HackMD 進階語法與輸出</strong><span class="pill">已驗證（a370706）</span></div><p><code>highlight.js</code>、KaTeX、Mermaid、提示區塊、<code>[TOC]</code>、腳註、Emoji、Frontmatter 卡片、深淺色主題、匯出獨立 HTML、列印／PDF。</p></div>
+        <div class="item-card" data-card="p2b"><div class="item-head"><strong>Phase 2B｜Tauri v2 原生 macOS 封裝</strong><span class="pill">已驗證（6f5351b）</span></div><p>Apple Silicon 原生 <code>HackMD Local.app</code> 與 <code>.dmg</code>，自動切換 <code>TauriStorageAdapter</code>，支援 Finder 雙擊 <code>.md</code> 預設開啟。</p></div>
+        <div class="item-card" data-card="p31"><div class="item-head"><strong>Phase 3-1｜左側資料夾工作區</strong><span class="pill">已驗證（1031a95）</span></div><p>開啟筆記資料夾、樹狀 <code>.md</code> 清單（自然排序）、摺疊／展開、反白當前檔、新建與重新整理。</p></div>
+        <div class="item-card" data-card="p32"><div class="item-head"><strong>Phase 3-2｜快速切換與全文搜尋</strong><span class="pill">已驗證（1cef6eb）</span></div><p><code>Cmd/Ctrl+K</code> / <code>P</code> Command Palette，支援檔名即時篩選與防抖全文搜尋（≥ 2 字元，顯示命中行號與摘要）。</p></div>
+        <div class="item-card" data-card="p33"><div class="item-head"><strong>Phase 3-3｜剪貼簿貼圖與拖曳插圖</strong><span class="pill">已驗證（11f99bc）</span></div><p>桌面版已存檔寫入 <code>assets/</code> 並離線預覽；未存檔筆記與瀏覽器版改採 Base64 內嵌（10 MB 總量上限）。</p></div>
+        <div class="item-card" data-card="p34"><div class="item-head"><strong>Phase 3-4｜簡報模式（Slide Mode）</strong><span class="pill">已驗證（de921e4）</span></div><p>零額外依賴的視窗內覆蓋層簡報模式，依獨立 <code>---</code> 分頁（保護 Frontmatter 與程式碼區塊）。</p></div>
+        <div class="item-card" data-card="p35"><div class="item-head"><strong>Phase 3-5｜書本模式（Book Mode）</strong><span class="pill">已驗證（375a2f2）</span></div><p>優先讀取 <code>SUMMARY.md</code> 目錄，否則依 <code>relativePath</code> 自動排序，支援多章節閱讀與上下章切換。</p></div>
       </div>
     </section>
 
@@ -152,33 +246,68 @@
       <h2>5. 非目標（Out of Scope）</h2>
       <ul>
         <li>多人即時協作（OT / Yjs CRDT 同步後端）</li>
-        <li>帳號登入、雲端儲存與公開分享連結託管</li>
-        <li>Windows / Linux / 行動端正式發行版（目前僅以 macOS Apple Silicon 為目標，但前端架構可重用）</li>
+        <li>帳號登入、雲端儲存託管與公開分享連結</li>
+        <li>Windows / Linux / 行動端正式發行版（目前僅以 macOS Apple Silicon 為目標）</li>
       </ul>
     </section>
 
     <section class="panel">
-      <h2>6. 非功能需求與驗收指標</h2>
-      <ul>
-        <li><strong>包體與啟動</strong>：macOS <code>.app</code> 小於 20 MB（實測 14.95 MB），離線可獨立啟動。</li>
-        <li><strong>安全性</strong>：後端強制授權邊界、防 symlink 逃逸、啟用 CSP、DOMPurify 禁 <code>&lt;style&gt;</code>、主視窗導覽隔離、所有檔案大小與掃描總量設上限。</li>
-        <li><strong>品質驗證</strong>：Vitest 前端測試 44/44 通過、Rust 單元測試 10/10 通過、型別檢查與正式建置零錯誤。</li>
-      </ul>
+      <h2>6. 品質證據與產品驗收指標</h2>
+      <div class="card-list">
+        <div class="item-card">
+          <div class="item-head"><strong>產品驗收指標（使用者可感知）</strong><span class="pill pill-info">部分待實測</span></div>
+          <ul>
+            <li><strong>包體大小：</strong>macOS <code>.app</code> &lt; 20 MB（<strong>實測 14.95 MB</strong>）。</li>
+            <li><strong>防資料遺失：</strong>切檔／取消另存／開新檔時，未存草稿遺失次數為 0（註：關窗與 <code>Cmd+Q</code> 原生攔截待補實測與修補）。</li>
+            <li><strong>效能目標（待建立基準）：</strong>冷啟動至可輸入時間 P95、1,000 份筆記全文搜尋 P95 與大檔捲動延遲尚未建立自動化量測。</li>
+          </ul>
+        </div>
+        <div class="item-card">
+          <div class="item-head"><strong>工程品質證據（建置當時環境）</strong><span class="pill">已通過</span></div>
+          <ul>
+            <li>Vitest 前端測試：<strong>44 / 44 通過</strong>（9 個測試檔）</li>
+            <li>Rust 單元測試：<strong>10 / 10 通過</strong>（<code>src-tauri/src/tests.rs</code>）</li>
+            <li>資安靜態審查：已完成第一批＋第二批＋F1–F8；第一輪 19 項中尚有 7 項待補去向（詳見資安報告）。</li>
+          </ul>
+        </div>
+      </div>
     </section>
+
+    <div class="page-footer">
+      <a href="index.html">← 上一篇：文件中心總覽</a>
+      <a href="sdd.html">下一篇：系統設計文件（SDD） →</a>
+    </div>
   </main>
 
   <script>
-    const root = document.documentElement;
-    const btn = document.getElementById('themeToggle');
-    const saved = localStorage.getItem('docs-theme');
-    if (saved === 'dark' || saved === 'light') root.dataset.theme = saved;
-    const sync = () => { btn.textContent = root.dataset.theme === 'dark' ? '淺色' : '深色'; };
-    sync();
-    btn.addEventListener('click', () => {
-      root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('docs-theme', root.dataset.theme);
+    (function () {
+      var root = document.documentElement;
+      var btn = document.getElementById('themeToggle');
+      var sync = function () { btn.textContent = root.dataset.theme === 'dark' ? '淺色' : '深色'; };
       sync();
-    });
+      btn.addEventListener('click', function () {
+        root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        localStorage.setItem('docs-theme', root.dataset.theme);
+        sync();
+      });
+
+      var cap = document.getElementById('roadmapCaption');
+      var cards = document.querySelectorAll('[data-card]');
+      document.querySelectorAll('#roadmapSvg .svg-node').forEach(function (node) {
+        var select = function () {
+          var phase = node.getAttribute('data-phase');
+          var note = node.getAttribute('data-note');
+          cap.innerHTML = '<strong>階段說明：</strong>' + note;
+          cards.forEach(function (c) {
+            c.classList.toggle('is-highlighted', c.getAttribute('data-card') === phase);
+          });
+        };
+        node.addEventListener('click', select);
+        node.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); }
+        });
+      });
+    })();
   </script>
 </body>
 </html>

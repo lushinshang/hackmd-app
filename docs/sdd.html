@@ -4,61 +4,99 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SDD｜HackMD Local 系統設計文件</title>
+  <script>
+    (function () {
+      var s = localStorage.getItem('docs-theme');
+      var t = (s === 'dark' || s === 'light') ? s : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
   <style>
     :root {
       color-scheme: light;
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #1e293b;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --accent: #2563eb;
-      --accent-soft: #eff6ff;
-      --code-bg: #0f172a;
-      --code-fg: #e2e8f0;
+      --bg: #f8fafc; --card: #ffffff; --surface: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1; --border-soft: #e2e8f0;
+      --accent: #2563eb; --accent-soft: #eff6ff;
+      --purple: #6d28d9; --purple-soft: #f5f3ff;
+      --ok: #047857; --ok-soft: #ecfdf5;
+      --warn: #b45309; --warn-soft: #fffbeb;
+      --danger: #b91c1c; --danger-soft: #fef2f2;
+      --code-bg: #0f172a; --code-fg: #e2e8f0;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 20px rgba(15, 23, 42, 0.04);
     }
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --bg: #0f172a;
-      --card: #1e293b;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --border: #334155;
-      --accent: #60a5fa;
-      --accent-soft: rgba(59, 130, 246, 0.16);
-      --code-bg: #020617;
-      --code-fg: #e2e8f0;
+      --bg: #0b1120; --card: #111827; --surface: #1e293b;
+      --text: #e2e8f0; --muted: #94a3b8; --border: #334155; --border-soft: #1f2937;
+      --accent: #60a5fa; --accent-soft: rgba(59, 130, 246, 0.16);
+      --purple: #a78bfa; --purple-soft: rgba(139, 92, 246, 0.18);
+      --ok: #34d399; --ok-soft: rgba(16, 185, 129, 0.16);
+      --warn: #fbbf24; --warn-soft: rgba(245, 158, 11, 0.16);
+      --danger: #f87171; --danger-soft: rgba(239, 68, 68, 0.16);
+      --code-bg: #020617; --code-fg: #e2e8f0;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.75; }
-    .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-    .brand { font-weight: 700; color: var(--text); text-decoration: none; }
-    .nav { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 4px 10px; border-radius: 6px; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.72; }
+    h1, h2, h3 { scroll-margin-top: 72px; }
+    .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--border-soft); }
+    .brand { font-weight: 700; color: var(--text); text-decoration: none; white-space: nowrap; }
+    .nav { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 6px 10px; border-radius: 6px; white-space: nowrap; }
     .nav a:hover, .nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-    .theme-btn { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
-    main { max-width: 900px; margin: 0 auto; padding: 28px 20px 64px; }
-    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 20px; }
-    h1 { margin: 0 0 8px; font-size: 28px; }
-    h2 { margin: 0 0 12px; font-size: 20px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
-    h3 { margin: 18px 0 8px; font-size: 16px; }
-    .subtitle { color: var(--muted); margin: 0; font-size: 14px; }
-    pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.55; }
-    code { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 0.9em; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); }
+    .theme-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    main { max-width: 960px; margin: 0 auto; padding: 28px 20px 64px; }
+    .panel { background: var(--card); border: 1px solid var(--border-soft); border-radius: 14px; padding: 24px; margin-bottom: 20px; box-shadow: var(--shadow); }
+    h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.25; }
+    h2 { margin: 0 0 12px; font-size: 20px; padding-bottom: 8px; border-bottom: 1px solid var(--border-soft); }
+    h3 { margin: 16px 0 6px; font-size: 16px; }
+    .subtitle { color: var(--muted); margin: 0 0 10px; font-size: 14px; }
+    pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 13px; line-height: 1.55; }
+    code { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 0.9em; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); }
     pre code { background: transparent; padding: 0; color: inherit; }
-    .flow { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 14px 0; }
-    .flow-node { border: 1px solid var(--border); background: var(--bg); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
-    .flow-node strong { color: var(--accent); }
-    .flow-arrow { text-align: center; color: var(--muted); font-size: 14px; }
-    .item-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; background: var(--bg); margin-bottom: 10px; }
+    .diagram-box { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); padding: 14px; margin: 12px 0; }
+    .diagram-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .seg { display: inline-flex; gap: 4px; background: var(--surface); padding: 3px; border-radius: 8px; flex-wrap: wrap; }
+    .seg button { border: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; padding: 5px 10px; border-radius: 6px; cursor: pointer; }
+    .seg button.is-active { background: var(--card); color: var(--accent); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+    .ctrl-row { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+    .ctrl-btn { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 6px; padding: 5px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .ctrl-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .diagram-svg { width: 100%; height: auto; display: block; }
+    .svg-node { cursor: pointer; outline: none; transition: opacity 0.25s ease; }
+    .svg-node.is-dim { opacity: 0.35; }
+    .svg-node.is-step .node-box { stroke: var(--accent); stroke-width: 3; }
+    .svg-node:hover .node-box, .svg-node:focus-visible .node-box { stroke: var(--accent); stroke-width: 2.5; }
+    .edge-flow { stroke-dasharray: 8 6; animation: flowDash 1.4s linear infinite; }
+    .edge-step { stroke-dasharray: 8 6; animation: flowDash 1.1s linear infinite; }
+    @keyframes flowDash { to { stroke-dashoffset: -28; } }
+    @media (prefers-reduced-motion: reduce) {
+      .edge-flow, .edge-step { animation: none !important; stroke-dasharray: none !important; }
+      .svg-node { transition: none !important; }
+    }
+    .diagram-caption { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--border-soft); font-size: 13.5px; color: var(--muted); }
+    .diagram-caption strong { color: var(--text); }
+    .step-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-right: 6px; }
+    .item-card { border: 1px solid var(--border-soft); border-radius: 10px; padding: 12px 16px; background: var(--bg); margin-bottom: 10px; }
     .item-card h3 { margin: 0 0 4px; font-size: 15px; }
     .item-card p { margin: 0; font-size: 14px; color: var(--muted); }
+    .compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .warn-note { border-left: 4px solid var(--warn); background: var(--warn-soft); color: var(--text); padding: 12px 14px; border-radius: 8px; font-size: 14px; margin: 12px 0; }
+    .page-footer { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-soft); font-size: 14px; }
+    .page-footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    @media (max-width: 640px) {
+      .topbar { padding: 8px 12px; }
+      main { padding: 16px 12px 48px; }
+      .panel { padding: 18px 16px; }
+      h1 { font-size: 24px; }
+    }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="index.html">HackMD Local 文件中心</a>
-    <nav class="nav">
+    <a class="brand" href="index.html">HackMD Local</a>
+    <nav class="nav" aria-label="主要導覽">
       <a href="index.html">總覽</a>
       <a href="prd.html">PRD</a>
       <a class="active" href="sdd.html">SDD</a>
@@ -71,104 +109,418 @@
   <main>
     <section class="panel">
       <h1>系統設計文件（SDD）</h1>
-      <p class="subtitle">架構：Docker Core（Node 22 LTS + Vite + React + TypeScript） + Tauri v2 Desktop Shell（Rust + WKWebView）</p>
+      <p class="subtitle">程式碼基準：<code>19ebaf4</code> · 文件更新：2026-12-29 · 架構：Docker Core（Node 22 LTS + React 18）＋ Tauri v2 Desktop Shell（Rust + WKWebView）</p>
     </section>
 
     <section class="panel">
-      <h2>1. 整體架構切分：核心進容器、外殼留宿主機</h2>
-      <p>標準 Docker 在 Apple Silicon Mac 上運行 <code>linux/arm64</code> Linux 核心，無法直接編譯 Cocoa／WKWebView／Metal 與執行 <code>hdiutil</code>、<code>codesign</code>。因此本系統以 <code>StorageAdapter</code> 介面隔離核心與外殼：</p>
-      <div class="flow">
-        <div class="flow-node"><strong>原始碼（hackmd-app/）</strong><br/>React 18 + TypeScript + CodeMirror 6 + markdown-it</div>
-        <div class="flow-arrow">↓</div>
-        <div class="flow-node"><strong>Docker 開發容器（node:22-slim / linux-arm64）</strong><br/>Vite 熱重載（127.0.0.1:5175→5173）、Vitest（44/44）、正式建置輸出 <code>dist/</code></div>
-        <div class="flow-arrow">↓</div>
-        <div class="flow-node"><strong>MacBook Pro 宿主機（Tauri v2 / Rust 1.101.0）</strong><br/>讀取 <code>dist/</code>、接上原生對話框／檔案系統授權／macOS 開檔事件</div>
-        <div class="flow-arrow">↓</div>
-        <div class="flow-node"><strong>產物</strong><br/><code>HackMD Local.app</code>（14.95 MB）與 <code>HackMD Local_0.2.0_aarch64.dmg</code></div>
+      <h2>1. 動態系統架構圖：四層信任邊界</h2>
+      <p class="subtitle">切換「桌面版 Tauri v2」與「瀏覽器版 Browser」，觀察兩者在授權閘道、資源上限與外部連線的實際差異。</p>
+      <div class="diagram-box">
+        <div class="diagram-head">
+          <div class="seg" role="tablist" aria-label="切換系統架構模式">
+            <button type="button" class="is-active" data-arch="tauri" role="tab" aria-selected="true">桌面版（Tauri v2 · 強制邊界）</button>
+            <button type="button" data-arch="browser" role="tab" aria-selected="false">瀏覽器版（Browser · 開發用）</button>
+          </div>
+          <span style="font-size:12px;color:var(--muted);">點擊任一節點查看對應檔案</span>
+        </div>
+
+        <svg id="archSvg" class="diagram-svg" viewBox="0 0 820 350" role="group" aria-labelledby="archTitle archDesc">
+          <title id="archTitle">HackMD Local 四層信任邊界系統架構圖</title>
+          <desc id="archDesc">區分不可信內容、部分可信 WebView、Rust 授權閘道與 macOS 檔案系統／外部 HTTPS 圖片主機，並可切換瀏覽器版對照。</desc>
+          <defs>
+            <marker id="aBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--accent)" /></marker>
+            <marker id="aGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ok)" /></marker>
+            <marker id="aWarn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--warn)" /></marker>
+            <marker id="aRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--danger)" /></marker>
+          </defs>
+
+          <!-- Zone 1: Untrusted input -->
+          <rect x="20" y="16" width="540" height="72" rx="10" fill="none" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="6 4" />
+          <text x="34" y="34" font-size="11" font-weight="700" fill="var(--danger)">邊界 1｜不可信輸入（Untrusted Content）</text>
+          <g class="svg-node" tabindex="0" role="button" data-arch-info="Markdown 與貼圖來源：包含外部複製貼上、含 HTML 標籤或惡意 SVG 的筆記內容，必須經過 DOMPurify / Mermaid strict 與檔案大小檢查。">
+            <rect class="node-box" x="38" y="42" width="504" height="36" rx="7" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="1.5" />
+            <text x="290" y="65" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">外部 Markdown 原文 · 剪貼簿／拖曳圖片（png/jpg/webp/gif/bmp/tiff/tif）</text>
+          </g>
+
+          <!-- External host -->
+          <rect x="590" y="16" width="210" height="162" rx="10" fill="none" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="6 4" />
+          <text x="604" y="34" font-size="11" font-weight="700" fill="var(--warn)">邊界外部｜網際網路</text>
+          <g class="svg-node" tabindex="0" role="button" data-arch-info="遠端 HTTPS 圖片（殘餘隱私風險）：CSP 已移除明文 http:，但仍允許 https:；開啟含遠端圖的筆記可能連線並暴露 IP。">
+            <rect class="node-box" x="610" y="88" width="170" height="68" rx="8" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.8" />
+            <text x="695" y="116" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">遠端圖片主機</text>
+            <text x="695" y="136" text-anchor="middle" font-size="10.5" fill="var(--warn)">CSP 允許 https:</text>
+          </g>
+
+          <!-- Zone 2: WebView -->
+          <rect x="20" y="106" width="540" height="106" rx="10" fill="none" stroke="var(--purple)" stroke-width="1.5" stroke-dasharray="6 4" />
+          <text x="34" y="124" font-size="11" font-weight="700" fill="var(--purple)">邊界 2｜前端渲染層（WebView · 部分可信）</text>
+          <path d="M 290 78 L 290 134" stroke="var(--accent)" stroke-width="2" fill="none" marker-end="url(#aBlue)" class="edge-flow" />
+          <path d="M 542 162 L 608 134" stroke="var(--warn)" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-end="url(#aWarn)" class="edge-flow" />
+
+          <g class="svg-node" tabindex="0" role="button" data-arch-info="Editor.tsx + Preview.tsx（src/components/）：CodeMirror 6 編輯區、DOMPurify 淨化 HTML（禁 style）、Mermaid strict 後置注入 SVG、on_navigation 限制主視窗來源。">
+            <rect class="node-box" x="38" y="134" width="262" height="64" rx="8" fill="var(--purple-soft)" stroke="var(--purple)" stroke-width="1.8" />
+            <text x="169" y="160" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">Editor.tsx · Preview.tsx</text>
+            <text x="169" y="179" text-anchor="middle" font-size="10.5" fill="var(--muted)">CodeMirror 6 · DOMPurify · Mermaid strict</text>
+          </g>
+          <g class="svg-node" tabindex="0" role="button" data-arch-info="StorageAdapter（src/storage/adapter.ts）：偵測 window.__TAURI_INTERNALS__ 自動切換 TauriStorageAdapter 或 BrowserStorageAdapter。">
+            <rect class="node-box" x="320" y="134" width="222" height="64" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8" />
+            <text x="431" y="160" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">StorageAdapter</text>
+            <text x="431" y="179" text-anchor="middle" font-size="10.5" fill="var(--muted)">統一儲存介面抽象層</text>
+          </g>
+          <path d="M 300 166 L 320 166" stroke="var(--accent)" stroke-width="2" marker-end="url(#aBlue)" />
+
+          <!-- Zone 3A: Tauri Rust -->
+          <g id="arch-tauri">
+            <rect x="20" y="230" width="780" height="104" rx="10" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-dasharray="6 4" />
+            <text x="34" y="248" font-size="11" font-weight="700" fill="var(--ok)">邊界 3｜Rust 宿主機強制控制層（src-tauri/src/lib.rs · IPC 閘道）</text>
+            <path d="M 431 198 L 431 258" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#aBlue)" class="edge-flow" />
+            <text x="440" y="224" font-size="10" font-weight="700" fill="var(--accent)">Tauri invoke()</text>
+
+            <g class="svg-node" tabindex="0" role="button" data-arch-info="AuthorizedScope（lib.rs:155-223）：授權唯二來源為原生對話框與 RunEvent::Opened。檢查順序：授權比對 → 副檔名白名單 → 父目錄 canonicalize → symlink 拒絕（允許新檔 NotFound）。">
+              <rect class="node-box" x="38" y="258" width="236" height="62" rx="8" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.8" />
+              <text x="156" y="284" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">AuthorizedScope 授權閘道</text>
+              <text x="156" y="303" text-anchor="middle" font-size="10.5" fill="var(--ok)">canonicalize · O_NOFOLLOW_ANY</text>
+            </g>
+
+            <g class="svg-node" tabindex="0" role="button" data-arch-info="資源上限與寫入保護：Markdown/圖片 10 MB、深度 12 層、2,000 檔、10,000 項目、搜尋累計 100 MB；新建檔與圖片採 create_new(true)。">
+              <rect class="node-box" x="302" y="258" width="256" height="62" rx="8" fill="var(--card)" stroke="var(--ok)" stroke-width="1.8" />
+              <text x="430" y="284" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">上限與寫入保護層</text>
+              <text x="430" y="303" text-anchor="middle" font-size="10.5" fill="var(--muted)">10 MB · 12 層 · 2,000 檔 · create_new</text>
+            </g>
+
+            <g class="svg-node" tabindex="0" role="button" data-arch-info="macOS 檔案系統：*.md / *.markdown 與同目錄 assets/ 圖片。注意：單檔授權僅涵蓋同目錄 assets/，不支援 ../。">
+              <rect class="node-box" x="588" y="258" width="192" height="62" rx="8" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.8" />
+              <text x="684" y="284" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">macOS 檔案系統</text>
+              <text x="684" y="303" text-anchor="middle" font-size="10.5" fill="var(--muted)">*.md 與 assets/</text>
+            </g>
+
+            <path d="M 302 289 L 274 289" stroke="var(--ok)" stroke-width="2" marker-end="url(#aGreen)" />
+            <path d="M 558 289 L 588 289" stroke="var(--ok)" stroke-width="2" marker-end="url(#aGreen)" class="edge-flow" />
+          </g>
+
+          <!-- Zone 3B: Browser adapter -->
+          <g id="arch-browser" style="display:none;">
+            <rect x="20" y="230" width="780" height="104" rx="10" fill="none" stroke="var(--warn)" stroke-width="1.8" stroke-dasharray="6 4" />
+            <text x="34" y="248" font-size="11" font-weight="700" fill="var(--warn)">邊界 3（替代）｜瀏覽器 File System Access API（不經 Rust 閘道）</text>
+            <path d="M 431 198 L 431 258" stroke="var(--warn)" stroke-width="2.2" marker-end="url(#aWarn)" class="edge-flow" />
+            <text x="440" y="224" font-size="10" font-weight="700" fill="var(--warn)">Browser FSA API</text>
+
+            <g class="svg-node" tabindex="0" role="button" data-arch-info="BrowserStorageAdapter（src/storage/adapter.ts）：仰賴瀏覽器原生授權視窗。無深度／檔案數／搜尋總量上限，開檔也不檢查 10 MB。">
+              <rect class="node-box" x="140" y="258" width="320" height="62" rx="8" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="1.8" />
+              <text x="300" y="284" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">BrowserStorageAdapter</text>
+              <text x="300" y="303" text-anchor="middle" font-size="10.5" fill="var(--warn)">無掃描／搜尋總量上限 · 圖片改內嵌 Base64</text>
+            </g>
+
+            <g class="svg-node" tabindex="0" role="button" data-arch-info="本機檔案（瀏覽器選取）：新建檔會先以 create: false 檢查避免覆寫，但不支援讀取相對路徑圖片 assets/。">
+              <rect class="node-box" x="520" y="258" width="220" height="62" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="1.8" />
+              <text x="630" y="284" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">瀏覽器授權檔案</text>
+              <text x="630" y="303" text-anchor="middle" font-size="10.5" fill="var(--muted)">不解析相對圖片路徑</text>
+            </g>
+
+            <path d="M 460 289 L 520 289" stroke="var(--warn)" stroke-width="2" marker-end="url(#aWarn)" class="edge-flow" />
+          </g>
+        </svg>
+        <div class="diagram-caption" id="archCaption"><strong>節點說明：</strong>目前顯示「桌面版 Tauri v2」。點擊任一節點查看對應原始碼與邊界限制。</div>
       </div>
     </section>
 
     <section class="panel">
-      <h2>2. 核心模組職責</h2>
-      <div class="item-card">
-        <h3><code>src/storage/adapter.ts</code> — 儲存抽象層</h3>
-        <p>統一提供開檔、存檔、另存、開資料夾、重新整理、全文搜尋、存取圖片與捨棄確認（<code>confirmDiscard</code>）。執行期偵測 <code>window.__TAURI_INTERNALS__</code> 自動切換 <code>TauriStorageAdapter</code> 或 <code>BrowserStorageAdapter</code>。</p>
-      </div>
-      <div class="item-card">
-        <h3><code>src/core/markdown.ts</code> — Markdown 渲染管線</h3>
-        <p><code>extractFrontmatter()</code> → <code>markdown-it</code>（GFM、Task List、Anchor、Footnote、Emoji、<code>:::</code> Container、KaTeX、highlight.js、Mermaid 佔位）→ <code>[TOC]</code> 生成 → <code>DOMPurify.sanitize()</code>（禁止 <code>&lt;style&gt;</code>，保留 KaTeX 行內樣式與安全屬性）。</p>
-      </div>
-      <div class="item-card">
-        <h3><code>src/components/Editor.tsx</code> — CodeMirror 6 編輯器</h3>
-        <p>支援 Markdown 語法高亮、快捷鍵、深淺色主題 Compartment 熱切換；透過 <code>capture: true</code> 監聽 <code>paste</code> / <code>dragover</code> / <code>drop</code> 並統一使用 <code>isSupportedImageFile()</code> 白名單；依 <code>docId</code> 重建 <code>EditorState</code> 以隔離 undo/redo 歷史。</p>
-      </div>
-      <div class="item-card">
-        <h3><code>src/components/Preview.tsx</code> — 預覽與異步資產</h3>
-        <p>非同步渲染 Mermaid（<code>securityLevel: 'strict'</code>，解碼包在 <code>try/catch</code> 內做錯誤隔離），並將相對本機圖片路徑 <code>assets/...</code> 轉成離線 Base64 Data URL。容器加上 <code>contain: paint;</code> 防止樣式外溢。</p>
-      </div>
-      <div class="item-card">
-        <h3>工作區與檢視模式</h3>
-        <p><code>Sidebar.tsx</code>（+ <code>fileTree.ts</code>）提供自然排序樹狀目錄；<code>CommandPalette.tsx</code>（+ <code>search.ts</code>）提供 <code>Cmd+K/P</code> 檔名與全文搜尋；<code>SlideMode.tsx</code>（+ <code>slides.ts</code>）依 <code>---</code> 分頁；<code>BookMode.tsx</code>（+ <code>book.ts</code>）優先解析 <code>SUMMARY.md</code>。</p>
+      <h2>2. 動態資訊流程圖（三大情境單步演示）</h2>
+      <p class="subtitle">涵蓋審查修正後的真實執行順序：<strong>Finder 開檔</strong>、<strong>Markdown 渲染與淨化邊界</strong>、<strong>存檔 Snapshot Guard</strong>。</p>
+      <div class="diagram-box">
+        <div class="diagram-head">
+          <div class="seg" role="tablist" aria-label="切換資訊流程情境">
+            <button type="button" class="is-active" data-flow="open" role="tab" aria-selected="true">① Finder 開檔時序</button>
+            <button type="button" data-flow="render" role="tab" aria-selected="false">② 渲染與淨化管線</button>
+            <button type="button" data-flow="save" role="tab" aria-selected="false">③ 存檔 Snapshot Guard</button>
+          </div>
+          <div class="ctrl-row">
+            <button type="button" class="ctrl-btn" id="flowPrev">上一步</button>
+            <button type="button" class="ctrl-btn" id="flowPlay">播放</button>
+            <button type="button" class="ctrl-btn" id="flowNext">下一步</button>
+            <button type="button" class="ctrl-btn" id="flowReset">重播</button>
+          </div>
+        </div>
+
+        <svg id="flowSvg" class="diagram-svg" viewBox="0 0 820 190" role="group" aria-labelledby="flTitle flDesc">
+          <title id="flTitle">HackMD Local 關鍵資訊流程圖</title>
+          <desc id="flDesc">支援逐步播放 Finder 開檔真實順序、Markdown 渲染與後置 Mermaid 注入邊界，以及非同步存檔快照比對流程。</desc>
+          <defs>
+            <marker id="fArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--accent)" /></marker>
+          </defs>
+
+          <!-- Flow 1: Finder Open -->
+          <g id="flow-open">
+            <path d="M 155 86 L 195 86" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#fArrow)" class="edge-step" />
+            <path d="M 355 86 L 395 86" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#fArrow)" class="edge-step" />
+            <path d="M 555 86 L 595 86" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#fArrow)" class="edge-step" />
+
+            <g class="svg-node" data-step="0" tabindex="0">
+              <rect class="node-box" x="20" y="48" width="135" height="76" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+              <text x="87" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">1. RunEvent::Opened</text>
+              <text x="87" y="96" text-anchor="middle" font-size="10.5" fill="var(--muted)">O_NOFOLLOW_ANY</text>
+              <text x="87" y="112" text-anchor="middle" font-size="10" fill="var(--muted)">多選僅取首檔</text>
+            </g>
+            <g class="svg-node" data-step="1" tabindex="0">
+              <rect class="node-box" x="195" y="48" width="160" height="76" rx="10" fill="var(--purple-soft)" stroke="var(--purple)" stroke-width="2" />
+              <text x="275" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">2. Pending + 純通知</text>
+              <text x="275" y="96" text-anchor="middle" font-size="10.5" fill="var(--muted)">emit_to("main",</text>
+              <text x="275" y="112" text-anchor="middle" font-size="10.5" fill="var(--muted)">"open-file", ())</text>
+            </g>
+            <g class="svg-node" data-step="2" tabindex="0">
+              <rect class="node-box" x="395" y="48" width="160" height="76" rx="10" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2" />
+              <text x="475" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">3. 先取走並清空</text>
+              <text x="475" y="96" text-anchor="middle" font-size="10.5" fill="var(--warn)">take_pending_open_file</text>
+              <text x="475" y="112" text-anchor="middle" font-size="10" fill="var(--muted)">App.tsx:113-117</text>
+            </g>
+            <g class="svg-node" data-step="3" tabindex="0">
+              <rect class="node-box" x="595" y="48" width="205" height="76" rx="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2" />
+              <text x="697" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">4. confirmDiscard()</text>
+              <text x="697" y="96" text-anchor="middle" font-size="10.5" fill="var(--muted)">確認 → 載入新檔</text>
+              <text x="697" y="112" text-anchor="middle" font-size="10" fill="var(--warn)">取消 → 保留草稿不重播</text>
+            </g>
+            <text x="410" y="162" text-anchor="middle" font-size="11" fill="var(--muted)">冷啟動路徑：先註冊 open-file 監聽器 → 再主動呼叫一次 takePending()，避免漏接 Finder 通知。</text>
+          </g>
+
+          <!-- Flow 2: Render pipeline -->
+          <g id="flow-render" style="display:none;">
+            <path d="M 170 86 L 205 86" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#fArrow)" class="edge-step" />
+            <path d="M 365 86 L 400 86" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#fArrow)" class="edge-step" />
+            <path d="M 560 86 L 595 86" stroke="var(--warn)" stroke-width="2.2" marker-end="url(#fArrow)" class="edge-step" />
+            <line x1="578" y1="22" x2="578" y2="148" stroke="var(--danger)" stroke-width="1.8" stroke-dasharray="5 4" />
+            <text x="578" y="168" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--danger)">▲ DOMPurify 淨化邊界</text>
+
+            <g class="svg-node" data-step="0" tabindex="0">
+              <rect class="node-box" x="20" y="48" width="150" height="76" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+              <text x="95" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">1. Frontmatter</text>
+              <text x="95" y="96" text-anchor="middle" font-size="10.5" fill="var(--muted)">extractFrontmatter()</text>
+              <text x="95" y="112" text-anchor="middle" font-size="10" fill="var(--muted)">拆離 YAML 標頭</text>
+            </g>
+            <g class="svg-node" data-step="1" tabindex="0">
+              <rect class="node-box" x="205" y="48" width="160" height="76" rx="10" fill="var(--purple-soft)" stroke="var(--purple)" stroke-width="2" />
+              <text x="285" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">2. markdown-it</text>
+              <text x="285" y="96" text-anchor="middle" font-size="10.5" fill="var(--muted)">GFM · KaTeX · [TOC]</text>
+              <text x="285" y="112" text-anchor="middle" font-size="10" fill="var(--muted)">Mermaid 先留佔位</text>
+            </g>
+            <g class="svg-node" data-step="2" tabindex="0">
+              <rect class="node-box" x="400" y="48" width="160" height="76" rx="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2" />
+              <text x="480" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">3. DOMPurify</text>
+              <text x="480" y="96" text-anchor="middle" font-size="10.5" fill="var(--ok)">禁 &lt;style&gt; 標籤</text>
+              <text x="480" y="112" text-anchor="middle" font-size="10" fill="var(--muted)">contain: paint 隔離</text>
+            </g>
+            <g class="svg-node" data-step="3" tabindex="0">
+              <rect class="node-box" x="595" y="48" width="205" height="76" rx="10" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2" />
+              <text x="697" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">4. 後置非同步注入</text>
+              <text x="697" y="96" text-anchor="middle" font-size="10.5" fill="var(--warn)">Mermaid strict SVG</text>
+              <text x="697" y="112" text-anchor="middle" font-size="10" fill="var(--muted)">assets/ → Data URL</text>
+            </g>
+          </g>
+
+          <!-- Flow 3: Save Snapshot Guard -->
+          <g id="flow-save" style="display:none;">
+            <path d="M 180 86 L 215 86" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#fArrow)" class="edge-step" />
+            <path d="M 380 86 L 415 86" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#fArrow)" class="edge-step" />
+            <path d="M 580 86 L 615 86" stroke="var(--ok)" stroke-width="2.2" marker-end="url(#fArrow)" class="edge-step" />
+
+            <g class="svg-node" data-step="0" tabindex="0">
+              <rect class="node-box" x="20" y="48" width="160" height="76" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+              <text x="100" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">1. 捕捉快照</text>
+              <text x="100" y="96" text-anchor="middle" font-size="10.5" fill="var(--muted)">snapshotId</text>
+              <text x="100" y="112" text-anchor="middle" font-size="10.5" fill="var(--muted)">snapshotContent</text>
+            </g>
+            <g class="svg-node" data-step="1" tabindex="0">
+              <rect class="node-box" x="215" y="48" width="165" height="76" rx="10" fill="var(--purple-soft)" stroke="var(--purple)" stroke-width="2" />
+              <text x="297" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">2. 非同步寫入</text>
+              <text x="297" y="96" text-anchor="middle" font-size="10.5" fill="var(--muted)">save_markdown_file</text>
+              <text x="297" y="112" text-anchor="middle" font-size="10" fill="var(--muted)">或另存取消即中止</text>
+            </g>
+            <g class="svg-node" data-step="2" tabindex="0">
+              <rect class="node-box" x="415" y="48" width="165" height="76" rx="10" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2" />
+              <text x="497" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">3. 比對 doc.id</text>
+              <text x="497" y="96" text-anchor="middle" font-size="10.5" fill="var(--muted)">不同 → 忽略舊回傳</text>
+              <text x="497" y="112" text-anchor="middle" font-size="10" fill="var(--muted)">相同 → 更新 path/name</text>
+            </g>
+            <g class="svg-node" data-step="3" tabindex="0">
+              <rect class="node-box" x="615" y="48" width="185" height="76" rx="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2" />
+              <text x="707" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">4. 比對 content</text>
+              <text x="707" y="96" text-anchor="middle" font-size="10.5" fill="var(--ok)">相同 → isDirty = false</text>
+              <text x="707" y="112" text-anchor="middle" font-size="10" fill="var(--warn)">不同 → 保留未存標記</text>
+            </g>
+            <text x="410" y="162" text-anchor="middle" font-size="11" fill="var(--muted)">防止存檔途中繼續打字被誤清未存標記（•），或切換文件後被舊回應覆蓋。</text>
+          </g>
+        </svg>
+        <div class="diagram-caption" id="flowCaption"></div>
       </div>
     </section>
 
     <section class="panel">
-      <h2>3. Rust 後端與 <code>AuthorizedScope</code> 授權模型</h2>
-      <p>所有本機檔案操作均在 <code>src-tauri/src/lib.rs</code> 執行，前端無法繞過使用者選擇任意路徑：</p>
-      <pre><code>授權來源（唯二）：
-1. Rust 原生對話框（dialog_open_file / dialog_save_file / dialog_open_folder）
-2. macOS Finder 雙擊事件（RunEvent::Opened，禁止跟隨 symlink）
+      <h2>3. 實際 Rust IPC 指令與 <code>AuthorizedScope</code> 檢查順序</h2>
+      <p class="subtitle">已對照 <code>src-tauri/src/lib.rs</code> 修正指令名稱與實際驗證順序：</p>
+      <pre><code>授權來源（唯二，僅存於記憶體、重啟後清空）：
+1. 原生對話框：open_markdown_dialog / save_markdown_dialog / open_workspace_dialog
+2. macOS Finder 雙擊：RunEvent::Opened（啟用 O_NOFOLLOW_ANY，多選僅處理第一檔）
 
-↓ 寫入 Mutex&lt;AuthorizedState&gt;
+AuthorizedScope::markdown(path) 實際檢查順序（lib.rs:156-166）：
+1. 授權比對：path 存在於 state.files，或位於 state.roots 之下
+2. 副檔名白名單：.md / .markdown / .txt（註：fileAssociations 僅註冊 md/markdown）
+3. 父目錄檢查：禁 ..，且 parent.canonicalize() == parent 並為目錄
+4. 目標檔案檢查：symlink_metadata() — 一般檔案允許、symlink 拒絕、NotFound 允許（供新建檔）
 
-每次讀寫 / 掃描 / 搜尋 / 存圖 / 讀圖 Command：
-1. 檢查路徑存在性與副檔名白名單
-2. 禁止 symlink 逃逸（canonicalize 比對授權邊界）
-3. 檢查大小與資源上限（Markdown/圖片 10 MB、深度 12 層、2,000 檔、10,000 項目、搜尋累計 100 MB）
-4. 新建檔案與圖片使用 OpenOptions::new().write(true).create_new(true) 防覆寫</code></pre>
-      <h3>macOS 開檔事件流程（避免 reload 重播）</h3>
-      <div class="flow">
-        <div class="flow-node">Finder 雙擊 <code>note.md</code> → Rust <code>RunEvent::Opened</code>（<code>O_NOFOLLOW_ANY</code>）</div>
-        <div class="flow-arrow">↓</div>
-        <div class="flow-node">存入 <code>PendingOpenedFile</code> → <code>emit_to("main", "open-file", ())</code>（純通知、不帶內容）</div>
-        <div class="flow-arrow">↓</div>
-        <div class="flow-node">前端收到通知 → <code>await confirmDiscard()</code> → <code>invoke('take_pending_open_file')</code> 一次取走並清空</div>
+其餘核心 IPC Commands：
+take_pending_open_file / confirm_discard_unsaved / save_markdown_file /
+list_markdown_files / read_markdown_file / create_markdown_file /
+search_markdown_files / save_image_asset / read_image_data_url</code></pre>
+      <div class="warn-note">
+        <strong>實作細節揭露：</strong><code>src-tauri/src/lib.rs</code> 仍註冊了 <code>tauri_plugin_fs::init()</code>，但 <code>capabilities/default.json</code> 僅授權 <code>core:default</code>，未開放前端直接呼叫 fs 插件；所有讀寫仍收斂在自訂 Rust Command。
       </div>
     </section>
 
     <section class="panel">
-      <h2>4. 資源上限與安全政策（CSP）</h2>
+      <h2>4. 資源上限與雙 Adapter 邊界對照</h2>
+      <div class="compare-grid">
+        <div class="item-card">
+          <h3>桌面版 <code>TauriStorageAdapter</code>（後端強制）</h3>
+          <p>Markdown / 圖片單檔 <strong>10 MB</strong>；資料夾深度 <strong>12 層</strong>、最多 <strong>2,000</strong> 個 Markdown 檔、總走訪 <strong>10,000</strong> 項目；單次全文搜尋累計讀取 <strong>100 MB</strong>（每檔 3 筆／總結果 50 筆）。自動略過 <code>.git</code>、<code>node_modules</code>、<code>dist</code>、<code>target</code>、<code>.next</code>。</p>
+        </div>
+        <div class="item-card">
+          <h3>瀏覽器版 <code>BrowserStorageAdapter</code>（開發用）</h3>
+          <p>僅對未存檔內嵌圖片檢查 <strong>10 MB</strong> 總量，<strong>無</strong>對應的深度／檔案數／搜尋總量上限，也不解析相對路徑 <code>assets/</code> 圖片。大型資料夾請勿直接在瀏覽器版進行全文搜尋。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>5. 已知架構限制與維運風險</h2>
       <ul>
-        <li><strong>Markdown 單檔讀寫上限</strong>：10 MB</li>
-        <li><strong>圖片單檔讀寫上限</strong>：10 MB（讀取前檢查 <code>metadata.len()</code>；未存檔內嵌 Base64 前檢查 UTF-8 總量 ≤ 10 MB）</li>
-        <li><strong>資料夾掃描上限</strong>：遞迴深度 12 層、最多 2,000 個 Markdown 檔、總走訪項目上限 10,000</li>
-        <li><strong>全文搜尋上限</strong>：每檔最多 3 筆、總結果 50 筆、累計讀取上限 100 MB</li>
-        <li><strong>Tauri CSP</strong>：明確設定 <code>script-src 'self'</code>、<code>img-src 'self' data: blob: https:</code>（移除明文 <code>http:</code>）、限制 <code>on_navigation</code> 僅允許 app 來源。</li>
+        <li><strong>關窗與 <code>Cmd+Q</code> 未攔截</strong>：前端僅有 <code>beforeunload</code>，Rust 尚未攔截 <code>CloseRequested</code> / <code>ExitRequested</code> 原生對話框。</li>
+        <li><strong>多張貼圖非交易式寫入</strong>：<code>handleImageFiles</code> 逐張寫入；若第 2 張失敗，第 1 張已寫進 <code>assets/</code> 可能成為孤兒檔。</li>
+        <li><strong>寫入尚未原子化</strong>：目前直接覆寫檔案，尚未改用同目錄暫存檔＋<code>fsync</code>＋<code>rename</code>，也未偵測外部編輯器同時改檔衝突。</li>
+        <li><strong>建置可重現性</strong>：repo 尚無 <code>package-lock.json</code> 與 <code>rust-toolchain.toml</code>，<code>Dockerfile</code> 以未鎖 digest 的 <code>node:22-slim</code> 與 <code>npm install</code> 建置。</li>
+        <li><strong>待實機驗證項目</strong>：桌面版「列印 / PDF」（無 <code>allow-print</code>）與「匯出 HTML」（<code>exportHtml.ts</code> 未內嵌 KaTeX／highlight.js CSS 且無下載處理器）需於實機進一步確認。</li>
       </ul>
     </section>
 
-    <section class="panel">
-      <h2>5. 存檔競態保護（Snapshot Guard）</h2>
-      <p>非同步存檔送出前捕捉 <code>snapshotId</code> 與 <code>snapshotContent</code>；完成後：</p>
-      <ul>
-        <li>僅當目前仍開啟同一個 <code>doc.id</code> 時才更新 <code>name</code>、<code>path</code>、<code>handle</code>。</li>
-        <li>僅當目前編輯區內容仍等於 <code>snapshotContent</code> 時才將 <code>isDirty</code> 設為 <code>false</code>，避免存檔途中繼續打字被誤清未存標記或被舊內容覆蓋。</li>
-      </ul>
-    </section>
+    <div class="page-footer">
+      <a href="prd.html">← 上一篇：產品需求文件（PRD）</a>
+      <a href="user-guide.html">下一篇：操作手冊 →</a>
+    </div>
   </main>
 
   <script>
-    const root = document.documentElement;
-    const btn = document.getElementById('themeToggle');
-    const saved = localStorage.getItem('docs-theme');
-    if (saved === 'dark' || saved === 'light') root.dataset.theme = saved;
-    const sync = () => { btn.textContent = root.dataset.theme === 'dark' ? '淺色' : '深色'; };
-    sync();
-    btn.addEventListener('click', () => {
-      root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('docs-theme', root.dataset.theme);
+    (function () {
+      var root = document.documentElement;
+      var btn = document.getElementById('themeToggle');
+      var sync = function () { btn.textContent = root.dataset.theme === 'dark' ? '淺色' : '深色'; };
       sync();
-    });
+      btn.addEventListener('click', function () {
+        root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        localStorage.setItem('docs-theme', root.dataset.theme);
+        sync();
+      });
+
+      // Arch switcher
+      var archTabs = document.querySelectorAll('[data-arch]');
+      var archTauri = document.getElementById('arch-tauri');
+      var archBrowser = document.getElementById('arch-browser');
+      var archCap = document.getElementById('archCaption');
+      archTabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+          var m = t.getAttribute('data-arch');
+          archTabs.forEach(function (x) {
+            var a = x === t;
+            x.classList.toggle('is-active', a);
+            x.setAttribute('aria-selected', String(a));
+          });
+          archTauri.style.display = m === 'tauri' ? '' : 'none';
+          archBrowser.style.display = m === 'browser' ? '' : 'none';
+          archCap.innerHTML = '<strong>節點說明：</strong>已切換至「' + (m === 'tauri' ? '桌面版 Tauri v2' : '瀏覽器版 Browser') + '」。點擊節點查看限制與檔案位置。';
+        });
+      });
+      document.querySelectorAll('#archSvg .svg-node').forEach(function (node) {
+        var show = function () {
+          archCap.innerHTML = '<strong>節點說明：</strong>' + (node.getAttribute('data-arch-info') || '');
+        };
+        node.addEventListener('click', show);
+        node.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } });
+      });
+
+      // Flow stepper
+      var flows = {
+        open: [
+          'Finder 雙擊 .md 檔觸發 RunEvent::Opened，macOS 路徑啟用 O_NOFOLLOW_ANY；多檔同時開啟僅取第一份。',
+          'Rust 存入 PendingOpenedFile，並以 emit_to("main", "open-file", ()) 送出純通知（不夾帶內容）。',
+          '前端先呼叫 take_pending_open_file 立即取走並清空緩衝區，避免 reload 時重播舊檔。',
+          '最後才 await confirmDiscard()；若使用者按取消，草稿會保留，但本次開檔要求已被清空不會重播。'
+        ],
+        render: [
+          'extractFrontmatter() 先抽離 YAML 標頭並獨立渲染為資訊卡，避免被當成水平線或段落。',
+          'markdown-it 轉換 GFM、KaTeX、highlight.js、[TOC]、提示區塊與腳註；Mermaid 先輸出佔位容器。',
+          'DOMPurify 淨化 HTML（FORBID_TAGS: ["style"]），.preview-pane 加上 contain: paint 隔離樣式。',
+          '注意：Mermaid SVG 是在 DOMPurify「之後」才以 innerHTML 注入（仰賴 securityLevel: "strict"）；assets/ 圖片轉 Base64 Data URL。'
+        ],
+        save: [
+          '非同步送出存檔前，先捕捉目前的 snapshotId 與 snapshotContent。',
+          '呼叫 save_markdown_file（或原生另存對話框）；若使用者取消另存，立刻中止並保留未存標記 •。',
+          '寫入完成後先確認目前開啟的仍為同一個 doc.id，避免切換檔案後被舊回應覆寫 path/name。',
+          '僅當編輯區目前內容仍等於 snapshotContent 時，才將 isDirty 設為 false；存檔途中新打的字會繼續保留未存標記。'
+        ]
+      };
+      var currentFlow = 'open';
+      var currentStep = 0;
+      var timer = null;
+      var flowCap = document.getElementById('flowCaption');
+      var playBtn = document.getElementById('flowPlay');
+
+      function stopPlay() {
+        if (timer) { clearInterval(timer); timer = null; }
+        playBtn.textContent = '播放';
+      }
+      function renderStep() {
+        var group = document.getElementById('flow-' + currentFlow);
+        var nodes = group.querySelectorAll('.svg-node');
+        nodes.forEach(function (n, idx) {
+          n.classList.toggle('is-step', idx === currentStep);
+          n.classList.toggle('is-dim', idx !== currentStep);
+        });
+        flowCap.innerHTML = '<span class="step-badge">步驟 ' + (currentStep + 1) + ' / 4</span>' + flows[currentFlow][currentStep];
+      }
+      function switchFlow(name) {
+        stopPlay();
+        currentFlow = name;
+        currentStep = 0;
+        ['open', 'render', 'save'].forEach(function (k) {
+          document.getElementById('flow-' + k).style.display = k === name ? '' : 'none';
+        });
+        document.querySelectorAll('[data-flow]').forEach(function (t) {
+          var a = t.getAttribute('data-flow') === name;
+          t.classList.toggle('is-active', a);
+          t.setAttribute('aria-selected', String(a));
+        });
+        renderStep();
+      }
+      document.querySelectorAll('[data-flow]').forEach(function (t) {
+        t.addEventListener('click', function () { switchFlow(t.getAttribute('data-flow')); });
+      });
+      document.querySelectorAll('#flowSvg .svg-node').forEach(function (n) {
+        n.addEventListener('click', function () {
+          stopPlay();
+          currentStep = Number(n.getAttribute('data-step') || 0);
+          renderStep();
+        });
+      });
+      document.getElementById('flowPrev').addEventListener('click', function () { stopPlay(); currentStep = (currentStep + 3) % 4; renderStep(); });
+      document.getElementById('flowNext').addEventListener('click', function () { stopPlay(); currentStep = (currentStep + 1) % 4; renderStep(); });
+      document.getElementById('flowReset').addEventListener('click', function () { stopPlay(); currentStep = 0; renderStep(); });
+      playBtn.addEventListener('click', function () {
+        if (timer) { stopPlay(); return; }
+        playBtn.textContent = '暫停';
+        timer = setInterval(function () {
+          currentStep = (currentStep + 1) % 4;
+          renderStep();
+        }, 1600);
+      });
+      renderStep();
+    })();
   </script>
 </body>
 </html>

@@ -4,75 +4,86 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>資安測試與修補報告｜HackMD Local</title>
+  <script>
+    (function () {
+      var s = localStorage.getItem('docs-theme');
+      var t = (s === 'dark' || s === 'light') ? s : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
   <style>
     :root {
       color-scheme: light;
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #1e293b;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --accent: #2563eb;
-      --accent-soft: #eff6ff;
-      --ok: #059669;
-      --ok-soft: #ecfdf5;
-      --high: #ea580c;
-      --high-soft: #fff7ed;
-      --med: #b45309;
-      --med-soft: #fffbeb;
-      --low: #0284c7;
-      --low-soft: #f0f9ff;
+      --bg: #f8fafc; --card: #ffffff; --surface: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1; --border-soft: #e2e8f0;
+      --accent: #2563eb; --accent-soft: #eff6ff;
+      --ok: #047857; --ok-soft: #ecfdf5;
+      --warn: #b45309; --warn-soft: #fffbeb;
+      --danger: #b91c1c; --danger-soft: #fef2f2;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 20px rgba(15, 23, 42, 0.04);
     }
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --bg: #0f172a;
-      --card: #1e293b;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --border: #334155;
-      --accent: #60a5fa;
-      --accent-soft: rgba(59, 130, 246, 0.16);
-      --ok: #34d399;
-      --ok-soft: rgba(16, 185, 129, 0.16);
-      --high: #fb923c;
-      --high-soft: rgba(234, 88, 12, 0.16);
-      --med: #fbbf24;
-      --med-soft: rgba(245, 158, 11, 0.16);
-      --low: #38bdf8;
-      --low-soft: rgba(14, 165, 233, 0.16);
+      --bg: #0b1120; --card: #111827; --surface: #1e293b;
+      --text: #e2e8f0; --muted: #94a3b8; --border: #334155; --border-soft: #1f2937;
+      --accent: #60a5fa; --accent-soft: rgba(59, 130, 246, 0.16);
+      --ok: #34d399; --ok-soft: rgba(16, 185, 129, 0.16);
+      --warn: #fbbf24; --warn-soft: rgba(245, 158, 11, 0.16);
+      --danger: #f87171; --danger-soft: rgba(239, 68, 68, 0.16);
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.7; }
-    .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-    .brand { font-weight: 700; color: var(--text); text-decoration: none; }
-    .nav { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 4px 10px; border-radius: 6px; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.72; }
+    h1, h2, h3 { scroll-margin-top: 72px; }
+    .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--border-soft); }
+    .brand { font-weight: 700; color: var(--text); text-decoration: none; white-space: nowrap; }
+    .nav { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 6px 10px; border-radius: 6px; white-space: nowrap; }
     .nav a:hover, .nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-    .theme-btn { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+    .theme-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; }
     main { max-width: 960px; margin: 0 auto; padding: 28px 20px 64px; }
-    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 20px; }
-    h1 { margin: 0 0 8px; font-size: 28px; }
-    h2 { margin: 0 0 12px; font-size: 20px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .panel { background: var(--card); border: 1px solid var(--border-soft); border-radius: 14px; padding: 24px; margin-bottom: 20px; box-shadow: var(--shadow); }
+    h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.25; }
+    h2 { margin: 0 0 12px; font-size: 20px; padding-bottom: 8px; border-bottom: 1px solid var(--border-soft); }
     .subtitle { color: var(--muted); margin: 0; font-size: 14px; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 16px; }
-    .stat { border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: var(--bg); text-align: center; }
-    .stat .num { font-size: 26px; font-weight: 700; line-height: 1.2; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-top: 16px; }
+    .stat { border: 1px solid var(--border-soft); border-radius: 10px; padding: 12px; background: var(--bg); text-align: center; }
+    .stat .num { font-size: 24px; font-weight: 700; line-height: 1.2; }
     .stat .lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .item { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; background: var(--bg); margin-bottom: 10px; }
+    .disclaimer { border-left: 4px solid var(--warn); background: var(--warn-soft); padding: 12px 14px; border-radius: 8px; font-size: 13.5px; margin-top: 14px; }
+    .item { border: 1px solid var(--border-soft); border-radius: 10px; padding: 12px 16px; background: var(--bg); margin-bottom: 10px; transition: border-color 0.2s, box-shadow 0.2s; }
+    .item.is-hi { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
     .item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
-    .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+    .tag { font-size: 12px; padding: 2px 9px; border-radius: 999px; font-weight: 600; }
     .tag-ok { background: var(--ok-soft); color: var(--ok); }
-    .tag-high { background: var(--high-soft); color: var(--high); }
-    .tag-med { background: var(--med-soft); color: var(--med); }
-    .tag-low { background: var(--low-soft); color: var(--low); }
+    .tag-warn { background: var(--warn-soft); color: var(--warn); }
+    .tag-danger { background: var(--danger-soft); color: var(--danger); }
     .item p { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
-    code { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 0.9em; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); }
+    code { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 0.9em; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); }
+    .diagram-box { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); padding: 14px; margin: 12px 0; }
+    .diagram-svg { width: 100%; height: auto; display: block; }
+    .svg-node { cursor: pointer; outline: none; }
+    .svg-node:hover rect, .svg-node:focus-visible rect { stroke: var(--accent); stroke-width: 2.5; }
+    .probe-line { stroke-dasharray: 8 6; animation: flowDash 1.4s linear infinite; }
+    @keyframes flowDash { to { stroke-dashoffset: -28; } }
+    @media (prefers-reduced-motion: reduce) { .probe-line { animation: none !important; stroke-dasharray: none !important; } }
+    .diagram-caption { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--border-soft); font-size: 13.5px; color: var(--muted); }
+    .diagram-caption strong { color: var(--text); }
+    .page-footer { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-soft); font-size: 14px; }
+    .page-footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    @media (max-width: 640px) {
+      .topbar { padding: 8px 12px; }
+      main { padding: 16px 12px 48px; }
+      .panel { padding: 18px 16px; }
+      h1 { font-size: 24px; }
+    }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="index.html">HackMD Local 文件中心</a>
-    <nav class="nav">
+    <a class="brand" href="index.html">HackMD Local</a>
+    <nav class="nav" aria-label="主要導覽">
       <a href="index.html">總覽</a>
       <a href="prd.html">PRD</a>
       <a href="sdd.html">SDD</a>
@@ -85,123 +96,151 @@
   <main>
     <section class="panel">
       <h1>資安測試與修補報告</h1>
-      <p class="subtitle">審查日期：2026-12-28 · 雙輪唯讀審查工具：Codex（<code>gpt-6.3-astra</code>）+ Claude Code（<code>2.1.358</code>）· 最終修補 commit：<code>19ebaf4</code></p>
+      <p class="subtitle">雙輪 AI 輔助唯讀靜態審查：Codex（<code>gpt-6.3-astra</code>）+ Claude Code（<code>2.1.358</code>）· 程式碼基準：<code>19ebaf4</code> · 文件更新：2026-12-29</p>
       <div class="stats">
         <div class="stat"><div class="num" style="color: var(--ok);">0</div><div class="lbl">Critical 漏洞</div></div>
         <div class="stat"><div class="num" style="color: var(--ok);">2 / 2</div><div class="lbl">High 已修補</div></div>
-        <div class="stat"><div class="num" style="color: var(--ok);">100%</div><div class="lbl">審查 F1–F8 已修補</div></div>
-        <div class="stat"><div class="num" style="color: var(--accent);">44 / 44</div><div class="lbl">前端測試通過</div></div>
-        <div class="stat"><div class="num" style="color: var(--accent);">10 / 10</div><div class="lbl">Rust 測試通過</div></div>
+        <div class="stat"><div class="num" style="color: var(--warn);">12 / 19</div><div class="lbl">第一輪已修（7 項待補去向）</div></div>
+        <div class="stat"><div class="num" style="color: var(--ok);">8 / 8</div><div class="lbl">第二輪 F1–F8 已修補</div></div>
+        <div class="stat"><div class="num" style="color: var(--accent);">44 + 10</div><div class="lbl">前端／Rust 測試通過</div></div>
+      </div>
+      <div class="disclaimer">
+        <strong>審查性質聲明：</strong>本報告為 AI 輔助原始碼靜態審查紀錄，<strong>不等同於第三方滲透測試報告</strong>。專案為單人本機離線優先的 Tauri v2 桌面應用，無 HTTP API 或 HTTP 標頭信任邏輯。
       </div>
     </section>
 
     <section class="panel">
-      <h2>1. 審查範圍與結論</h2>
-      <ul>
-        <li><strong>無 HTTP API</strong>：本專案為單人本機離線優先的 Tauri v2 桌面應用程式，無 HTTP 後端伺服器、無讀取 HTTP 標頭（<code>X-Forwarded-*</code> / <code>Authorization</code>）的邏輯。</li>
-        <li><strong>第一輪（Codex <code>gpt-6.3-astra</code>）</strong>：針對 <code>375a2f2</code> 進行完整靜態審查，共列 19 項發現（0 Critical / 2 High / 9 Medium / 6 Low / 2 Info），已完成第一批＋第二批共 12 項修補（commit <code>818de5a</code>）。</li>
-        <li><strong>第二輪（Claude Code <code>2.1.358</code>）</strong>：複驗 <code>818de5a</code>，確認前輪 10 項關鍵修補皆成立、未發現越權讀寫繞過，另找出 F1–F8（3 Medium / 5 Low），已全數修補（commit <code>19ebaf4</code>）。</li>
-      </ul>
+      <h2>1. 動態縱深防禦閘門圖（點擊閘門高亮修補項目）</h2>
+      <p class="subtitle">從外部惡意輸入到本機磁碟共設 5 道控制點。點選任一閘門，下方會同步高亮對應的修補條目。</p>
+      <div class="diagram-box">
+        <svg id="defenseSvg" class="diagram-svg" viewBox="0 0 820 265" role="group" aria-labelledby="defTitle defDesc">
+          <title id="defTitle">HackMD Local 五層縱深防禦閘門圖</title>
+          <desc id="defDesc">顯示輸入與渲染、導覽與 CSP、確認與狀態、授權與路徑、資源與寫入五道閘門及對應修補編號。</desc>
+          <defs>
+            <marker id="dArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--accent)" /></marker>
+          </defs>
+
+          <line x1="115" y1="86" x2="715" y2="86" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#dArrow)" class="probe-line" />
+
+          <g class="svg-node" tabindex="0" role="button" data-gate="g1" data-note="防線 1｜輸入與渲染：DOMPurify 禁止 style、contain: paint 樣式隔離、Mermaid strict 與 decodeURIComponent try/catch。">
+            <rect x="20" y="34" width="144" height="104" rx="10" fill="var(--card)" stroke="var(--ok)" stroke-width="2" />
+            <text x="92" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">閘門 1</text>
+            <text x="92" y="86" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">輸入與渲染</text>
+            <text x="92" y="106" text-anchor="middle" font-size="10.5" fill="var(--muted)">DOMPurify · strict</text>
+            <text x="92" y="124" text-anchor="middle" font-size="10" fill="var(--accent)">F2 · L-01</text>
+          </g>
+
+          <g class="svg-node" tabindex="0" role="button" data-gate="g2" data-note="防線 2｜導覽與 CSP：tauri.conf.json 明確設定 CSP（移除明文 http:），on_navigation 僅允許 App 來源；註：https: 遠端圖片仍可能暴露 IP。">
+            <rect x="179" y="34" width="144" height="104" rx="10" fill="var(--card)" stroke="var(--ok)" stroke-width="2" />
+            <text x="251" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">閘門 2</text>
+            <text x="251" y="86" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">導覽與 CSP</text>
+            <text x="251" y="106" text-anchor="middle" font-size="10.5" fill="var(--muted)">無 http: · 阻外連</text>
+            <text x="251" y="124" text-anchor="middle" font-size="10" fill="var(--accent)">M-01 · F2 · F6</text>
+          </g>
+
+          <g class="svg-node" tabindex="0" role="button" data-gate="g3" data-note="防線 3｜確認與狀態：原生 confirm_discard_unsaved、Snapshot Guard 防存檔競態、open-file 取走即清空。">
+            <rect x="338" y="34" width="144" height="104" rx="10" fill="var(--card)" stroke="var(--ok)" stroke-width="2" />
+            <text x="410" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">閘門 3</text>
+            <text x="410" y="86" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">確認與狀態</text>
+            <text x="410" y="106" text-anchor="middle" font-size="10.5" fill="var(--muted)">原生警告 · 快照</text>
+            <text x="410" y="124" text-anchor="middle" font-size="10" fill="var(--accent)">F1 · F5 · F7</text>
+          </g>
+
+          <g class="svg-node" tabindex="0" role="button" data-gate="g4" data-note="防線 4｜授權與路徑（最關鍵控制點）：AuthorizedScope、副檔名白名單、canonicalize 父目錄、O_NOFOLLOW_ANY 防 symlink 逃逸。">
+            <rect x="497" y="34" width="144" height="104" rx="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2.4" />
+            <text x="569" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">閘門 4 ★</text>
+            <text x="569" y="86" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">授權與路徑</text>
+            <text x="569" y="106" text-anchor="middle" font-size="10.5" fill="var(--muted)">AuthorizedScope</text>
+            <text x="569" y="124" text-anchor="middle" font-size="10" fill="var(--accent)">H-01 · H-02</text>
+          </g>
+
+          <g class="svg-node" tabindex="0" role="button" data-gate="g5" data-note="防線 5｜資源與寫入（桌面版）：單檔 10 MB、12 層、2,000 檔、10,000 項、搜尋 100 MB、create_new(true) 防覆寫。">
+            <rect x="656" y="34" width="144" height="104" rx="10" fill="var(--card)" stroke="var(--ok)" stroke-width="2" />
+            <text x="728" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">閘門 5</text>
+            <text x="728" y="86" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">資源與寫入</text>
+            <text x="728" y="106" text-anchor="middle" font-size="10.5" fill="var(--muted)">10 MB · create_new</text>
+            <text x="728" y="124" text-anchor="middle" font-size="10" fill="var(--accent)">M-04~09 · F3 · F4 · F8</text>
+          </g>
+
+          <!-- 19 findings bar -->
+          <text x="20" y="176" font-size="12" font-weight="700" fill="var(--text)">第一輪 19 項發現處置分佈（公開揭露，避免「全部修畢」過度宣稱）</text>
+          <rect x="20" y="188" width="493" height="28" rx="6" fill="var(--ok)" />
+          <text x="266" y="206" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">已修補 12 項（63%：H-01/02、M-01、M-04~09、L-01~03）</text>
+          <rect x="517" y="188" width="283" height="28" rx="6" fill="var(--warn)" />
+          <text x="658" y="206" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">未逐項記錄去向 7 項（37%）</text>
+          <text x="20" y="242" font-size="11.5" fill="var(--muted)">待補去向編號：M-02、M-03、L-04、L-05、L-06 以及 2 項 Info。建議下次盤點逐項標註為「已修／接受／延後／不適用」。</text>
+        </svg>
+        <div class="diagram-caption" id="defCaption"><strong>提示：</strong>點選上方 5 道閘門任一塊，即可高亮下方對應修補條目。</div>
+      </div>
     </section>
 
     <section class="panel">
       <h2>2. 第一輪修補對照（Commit <code>818de5a</code>）</h2>
-      <div class="item">
-        <div class="item-head"><strong>H-01｜Rust Command 缺乏使用者授權邊界</strong><span class="tag tag-ok">已修補</span></div>
-        <p>於 <code>src-tauri/src/lib.rs</code> 建立 <code>AuthorizedScope</code>，授權僅來自原生對話框與 macOS <code>RunEvent::Opened</code>；所有讀寫、掃描、搜尋與圖片操作皆驗證授權。</p>
-      </div>
-      <div class="item">
-        <div class="item-head"><strong>H-02｜工作區掃描與寫入 symlink 逃逸風險</strong><span class="tag tag-ok">已修補</span></div>
-        <p>遞迴掃描跳過 symlink 目錄與檔案；讀寫前檢查 <code>canonicalize()</code> 邊界；macOS 開檔額外使用 <code>O_NOFOLLOW_ANY</code>。</p>
-      </div>
-      <div class="item">
-        <div class="item-head"><strong>M-01｜Tauri CSP 為 null</strong><span class="tag tag-ok">已修補</span></div>
-        <p>於 <code>src-tauri/tauri.conf.json</code> 啟用明確 CSP（相容 KaTeX、Mermaid、圖片與 Tauri IPC）。</p>
-      </div>
-      <div class="item">
-        <div class="item-head"><strong>M-04～M-06｜檔案與圖片大小／掃描資源上限</strong><span class="tag tag-ok">已修補</span></div>
-        <p>Markdown 讀寫上限 10 MB、圖片讀寫上限 10 MB（讀前檢查 <code>metadata.len()</code>）、掃描深度 12 層／最多 2,000 個 Markdown 檔。</p>
-      </div>
-      <div class="item">
-        <div class="item-head"><strong>M-07～M-09｜防覆寫、取消另存、編輯歷史隔離</strong><span class="tag tag-ok">已修補</span></div>
-        <p>圖片檔名含毫秒、Rust 新建改用 <code>create_new(true)</code>、取消另存保留未存狀態、依 <code>docId</code> 重建 <code>EditorState</code>。</p>
-      </div>
-      <div class="item">
-        <div class="item-head"><strong>L-01～L-03｜Mermaid 解碼、最小權限、圖片白名單一致</strong><span class="tag tag-ok">已修補</span></div>
-        <p><code>decodeURIComponent()</code> 移入 <code>try/catch</code>、移除未使用 <code>fs:allow-read-text-file</code>、開檔事件改用 <code>emit_to("main", ...)</code>、<code>Editor.tsx</code> 統一用 <code>isSupportedImageFile()</code>。</p>
-      </div>
+      <div class="item" data-gate="g4"><div class="item-head"><strong>H-01｜Rust Command 缺乏使用者授權邊界</strong><span class="tag tag-ok">已修補</span></div><p>於 <code>src-tauri/src/lib.rs</code> 建立 <code>AuthorizedScope</code>，授權僅來自原生對話框與 macOS <code>RunEvent::Opened</code>。</p></div>
+      <div class="item" data-gate="g4"><div class="item-head"><strong>H-02｜工作區掃描與寫入 symlink 逃逸風險</strong><span class="tag tag-ok">已修補</span></div><p>掃描跳過 symlink 目錄與檔案；讀寫前驗證父目錄 <code>canonicalize()</code>；macOS 開檔啟用 <code>O_NOFOLLOW_ANY</code>。</p></div>
+      <div class="item" data-gate="g2"><div class="item-head"><strong>M-01｜Tauri CSP 為 null</strong><span class="tag tag-ok">已修補</span></div><p>於 <code>src-tauri/tauri.conf.json</code> 啟用明確 CSP（注意：瀏覽器開發伺服器不套用此 CSP）。</p></div>
+      <div class="item" data-gate="g5"><div class="item-head"><strong>M-04～M-06｜檔案／圖片大小與掃描資源上限</strong><span class="tag tag-ok">已修補（桌面版）</span></div><p>Markdown／圖片上限 10 MB、掃描深度 12 層／最多 2,000 檔。</p></div>
+      <div class="item" data-gate="g5"><div class="item-head"><strong>M-07～M-09｜防覆寫、取消另存、編輯歷史隔離</strong><span class="tag tag-ok">已修補</span></div><p>圖片檔名含毫秒、Rust 新建改用 <code>create_new(true)</code>、取消另存保留未存狀態、依 <code>docId</code> 重建 <code>EditorState</code>。</p></div>
+      <div class="item" data-gate="g1"><div class="item-head"><strong>L-01～L-03｜Mermaid 解碼、最小權限、白名單一致</strong><span class="tag tag-ok">已修補</span></div><p><code>decodeURIComponent()</code> 移入 <code>try/catch</code>、移除未使用 <code>fs:allow-read-text-file</code>、開檔事件改 <code>emit_to("main", ...)</code>、<code>Editor.tsx</code> 統一使用 <code>isSupportedImageFile()</code>。</p></div>
+      <div class="item"><div class="item-head"><strong>M-02、M-03、L-04～L-06、2 Info</strong><span class="tag tag-warn">待補處置去向</span></div><p>前版報告未將這 7 項逐一列出「已修／接受／延後／不適用」，在此如實揭露待補齊追溯。</p></div>
     </section>
 
     <section class="panel">
       <h2>3. 第二輪修補對照（Commit <code>19ebaf4</code>）</h2>
-      <div class="item">
-        <div class="item-head"><strong>F1｜桌面版未儲存確認失效（<code>window.confirm</code> 為 Promise）</strong><span class="tag tag-ok">已修補</span></div>
-        <p>新增 Rust <code>confirm_discard_unsaved</code> 原生警告對話框，並於 <code>App.tsx</code> 全部五個入口正確 <code>await</code>。</p>
-      </div>
-      <div class="item">
-        <div class="item-head"><strong>F2｜筆記內連結可導覽主視窗與 <code>&lt;style&gt;</code> 覆蓋介面</strong><span class="tag tag-ok">已修補</span></div>
-        <p>新增 <code>on_navigation</code> 來源限制、DOMPurify 加上 <code>FORBID_TAGS: ['style']</code>（保留 KaTeX 行內屬性）、<code>.preview-pane</code> 加上 <code>contain: paint;</code>。</p>
-      </div>
-      <div class="item">
-        <div class="item-head"><strong>F3｜瀏覽器版新建同名檔覆寫風險</strong><span class="tag tag-ok">已修補</span></div>
-        <p><code>BrowserStorageAdapter.createWorkspaceFile</code> 先以 <code>create: false</code> 檢查，僅 <code>NotFoundError</code> 才建立。</p>
-      </div>
-      <div class="item">
-        <div class="item-head"><strong>F4｜未存檔內嵌大圖轉 Base64 超過 10 MB</strong><span class="tag tag-ok">已修補</span></div>
-        <p>內嵌前計算「目前內容＋新圖片語法」UTF-8 位元組總量，超過 10 MB 拒絕並提示先存檔改存 <code>assets/</code>。</p>
-      </div>
-      <div class="item">
-        <div class="item-head"><strong>F5｜儲存／另存非同步競態</strong><span class="tag tag-ok">已修補</span></div>
-        <p>送出前捕捉 <code>snapshotId</code> 與 <code>snapshotContent</code>，完成後比對 ID 與內容才更新狀態。</p>
-      </div>
-      <div class="item">
-        <div class="item-head"><strong>F6｜CSP 放行明文 <code>http:</code> 遠端圖片</strong><span class="tag tag-ok">已修補</span></div>
-        <p>將 <code>img-src</code> 收斂為 <code>'self' data: blob: https:</code>。</p>
-      </div>
-      <div class="item">
-        <div class="item-head"><strong>F7｜熱啟動 Finder 開檔殘留 PendingOpenedFile</strong><span class="tag tag-ok">已修補</span></div>
-        <p><code>open-file</code> 事件改為純通知，前端統一呼叫 <code>take_pending_open_file</code> 取走並清空。</p>
-      </div>
-      <div class="item">
-        <div class="item-head"><strong>F8｜掃描與搜尋缺少總量上限</strong><span class="tag tag-ok">已修補</span></div>
-        <p>新增總走訪項目上限 10,000 項與單次搜尋累計讀取上限 100 MB。</p>
-      </div>
+      <div class="item" data-gate="g3"><div class="item-head"><strong>F1｜桌面版未儲存確認失效</strong><span class="tag tag-ok">已修補</span></div><p>新增 Rust <code>confirm_discard_unsaved</code> 原生警告對話框，並於 <code>App.tsx</code> 全部五個入口正確 <code>await</code>。</p></div>
+      <div class="item" data-gate="g1 g2"><div class="item-head"><strong>F2｜外部導覽與 <code>&lt;style&gt;</code> 覆蓋介面</strong><span class="tag tag-ok">已修補</span></div><p>新增 <code>on_navigation</code> 來源限制、DOMPurify <code>FORBID_TAGS: ['style']</code>、<code>.preview-pane</code> <code>contain: paint</code>。</p></div>
+      <div class="item" data-gate="g5"><div class="item-head"><strong>F3｜瀏覽器版新建同名檔覆寫風險</strong><span class="tag tag-ok">已修補</span></div><p><code>BrowserStorageAdapter.createWorkspaceFile</code> 先以 <code>create: false</code> 檢查，僅 <code>NotFoundError</code> 才建立。</p></div>
+      <div class="item" data-gate="g5"><div class="item-head"><strong>F4｜未存檔內嵌大圖超過 10 MB</strong><span class="tag tag-ok">已修補</span></div><p>內嵌前計算 UTF-8 總量，超過 10 MB 拒絕並提示先存檔改存 <code>assets/</code>。</p></div>
+      <div class="item" data-gate="g3"><div class="item-head"><strong>F5｜儲存／另存非同步競態</strong><span class="tag tag-ok">已修補</span></div><p>送出前捕捉 <code>snapshotId</code> 與 <code>snapshotContent</code>，完成後比對 ID 與內容才更新狀態。</p></div>
+      <div class="item" data-gate="g2"><div class="item-head"><strong>F6｜CSP 放行明文 <code>http:</code> 遠端圖片</strong><span class="tag tag-ok">已修補</span></div><p>將 <code>img-src</code> 收斂為 <code>'self' data: blob: https:</code>（殘餘風險：遠端 HTTPS 仍可能暴露 IP）。</p></div>
+      <div class="item" data-gate="g3"><div class="item-head"><strong>F7｜熱啟動 Finder 開檔殘留 PendingOpenedFile</strong><span class="tag tag-ok">已修補</span></div><p><code>open-file</code> 改為純通知，前端先呼叫 <code>take_pending_open_file</code> 取走並清空。</p></div>
+      <div class="item" data-gate="g5"><div class="item-head"><strong>F8｜掃描與搜尋缺少總量上限</strong><span class="tag tag-ok">已修補</span></div><p>桌面後端新增總走訪 10,000 項與單次搜尋累計讀取 100 MB 上限。</p></div>
     </section>
 
     <section class="panel">
-      <h2>4. 持續強化建議（Backlog，低風險／非阻斷）</h2>
+      <h2>4. 持續強化建議與殘餘風險（Backlog）</h2>
       <ul>
-        <li><strong>寫入原子性</strong>：將覆寫改為暫存檔＋<code>rename</code>。</li>
-        <li><strong>HTML 匯出提醒</strong>：匯出時提示使用者是否包含已轉成 Data URL 的本機圖片。</li>
-        <li><strong>依賴版本鎖定</strong>：於 Docker 環境產生並納入 <code>package-lock.json</code>，固定 <code>node:22-slim</code> digest。</li>
-        <li><strong>Docker 非 root</strong>：Dockerfile 指定非 root <code>USER</code>，視需要縮小 bind mount 範圍。</li>
-        <li><strong>外部連結</strong>：若需在點擊筆記連結時開啟瀏覽器，可經確認後交由系統預設瀏覽器。</li>
+        <li><strong>優先補強｜寫入原子性與外部改檔衝突</strong>：目前直接覆寫原檔；建議改為暫存檔＋<code>fsync</code>＋<code>rename</code> 並比對 mtime/hash。</li>
+        <li><strong>優先補強｜關窗與 <code>Cmd+Q</code> 原生攔截</strong>：於 Rust 攔截 <code>CloseRequested</code> / <code>ExitRequested</code>，提供「儲存／捨棄／取消」。</li>
+        <li><strong>供應鏈與建置基線</strong>：產生 <code>package-lock.json</code>、Docker 改用 <code>npm ci</code> 與非 root <code>USER</code>、固定 <code>node:22-slim</code> digest 與 Rust toolchain。</li>
+        <li><strong>遠端圖片隱私</strong>：預設封鎖 <code>https:</code> 遠端圖片，改由使用者逐篇允許載入。</li>
+        <li><strong>清理殘留插件</strong>：評估移除已無前端 capability 的 <code>tauri_plugin_fs::init()</code>。</li>
       </ul>
     </section>
 
-    <section class="panel">
-      <h2>5. 回歸驗證結果</h2>
-      <ul>
-        <li><strong>Rust 單元測試</strong>：<code>cargo test --locked --offline</code> — <strong>10 / 10 通過</strong>（含授權範圍、symlink 防護、深度／檔案數上限、大小限制、防覆寫）</li>
-        <li><strong>Docker 前端測試</strong>：<code>docker compose exec web npm test</code> — <strong>9 個測試檔、44 / 44 通過</strong></li>
-        <li><strong>Docker 正式建置</strong>：<code>docker compose exec web npm run build</code> — <strong>通過</strong></li>
-        <li><strong>macOS 原生打包</strong>：<code>HackMD Local.app</code> 已重包並更新至 <code>/Applications/HackMD Local.app</code></li>
-      </ul>
-    </section>
+    <div class="page-footer">
+      <a href="user-guide.html">← 上一篇：操作手冊</a>
+      <a href="index.html">回到文件中心總覽 →</a>
+    </div>
   </main>
 
   <script>
-    const root = document.documentElement;
-    const btn = document.getElementById('themeToggle');
-    const saved = localStorage.getItem('docs-theme');
-    if (saved === 'dark' || saved === 'light') root.dataset.theme = saved;
-    const sync = () => { btn.textContent = root.dataset.theme === 'dark' ? '淺色' : '深色'; };
-    sync();
-    btn.addEventListener('click', () => {
-      root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('docs-theme', root.dataset.theme);
+    (function () {
+      var root = document.documentElement;
+      var btn = document.getElementById('themeToggle');
+      var sync = function () { btn.textContent = root.dataset.theme === 'dark' ? '淺色' : '深色'; };
       sync();
-    });
+      btn.addEventListener('click', function () {
+        root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        localStorage.setItem('docs-theme', root.dataset.theme);
+        sync();
+      });
+
+      var cap = document.getElementById('defCaption');
+      var items = document.querySelectorAll('.item[data-gate]');
+      document.querySelectorAll('#defenseSvg .svg-node').forEach(function (n) {
+        var select = function () {
+          var g = n.getAttribute('data-gate');
+          cap.innerHTML = '<strong>閘門說明：</strong>' + (n.getAttribute('data-note') || '');
+          items.forEach(function (it) {
+            var gates = (it.getAttribute('data-gate') || '').split(' ');
+            it.classList.toggle('is-hi', gates.indexOf(g) !== -1);
+          });
+        };
+        n.addEventListener('click', select);
+        n.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); } });
+      });
+    })();
   </script>
 </body>
 </html>

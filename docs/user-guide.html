@@ -4,55 +4,82 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>操作手冊｜HackMD Local</title>
+  <script>
+    (function () {
+      var s = localStorage.getItem('docs-theme');
+      var t = (s === 'dark' || s === 'light') ? s : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
   <style>
     :root {
       color-scheme: light;
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #1e293b;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --accent: #2563eb;
-      --accent-soft: #eff6ff;
-      --warn-soft: #fffbeb;
-      --warn: #b45309;
+      --bg: #f8fafc; --card: #ffffff; --surface: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --border: #cbd5e1; --border-soft: #e2e8f0;
+      --accent: #2563eb; --accent-soft: #eff6ff;
+      --ok: #047857; --ok-soft: #ecfdf5;
+      --warn: #b45309; --warn-soft: #fffbeb;
+      --danger: #b91c1c; --danger-soft: #fef2f2;
+      --code-bg: #0f172a; --code-fg: #e2e8f0;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 20px rgba(15, 23, 42, 0.04);
     }
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --bg: #0f172a;
-      --card: #1e293b;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --border: #334155;
-      --accent: #60a5fa;
-      --accent-soft: rgba(59, 130, 246, 0.16);
-      --warn-soft: rgba(245, 158, 11, 0.16);
-      --warn: #fbbf24;
+      --bg: #0b1120; --card: #111827; --surface: #1e293b;
+      --text: #e2e8f0; --muted: #94a3b8; --border: #334155; --border-soft: #1f2937;
+      --accent: #60a5fa; --accent-soft: rgba(59, 130, 246, 0.16);
+      --ok: #34d399; --ok-soft: rgba(16, 185, 129, 0.16);
+      --warn: #fbbf24; --warn-soft: rgba(245, 158, 11, 0.16);
+      --danger: #f87171; --danger-soft: rgba(239, 68, 68, 0.16);
+      --code-bg: #020617; --code-fg: #e2e8f0;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.75; }
-    .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-    .brand { font-weight: 700; color: var(--text); text-decoration: none; }
-    .nav { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 4px 10px; border-radius: 6px; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.72; }
+    h1, h2, h3 { scroll-margin-top: 72px; }
+    .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--border-soft); }
+    .brand { font-weight: 700; color: var(--text); text-decoration: none; white-space: nowrap; }
+    .nav { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 6px 10px; border-radius: 6px; white-space: nowrap; }
     .nav a:hover, .nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-    .theme-btn { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
-    main { max-width: 900px; margin: 0 auto; padding: 28px 20px 64px; }
-    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 20px; }
-    h1 { margin: 0 0 8px; font-size: 28px; }
-    h2 { margin: 0 0 12px; font-size: 20px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .theme-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    main { max-width: 960px; margin: 0 auto; padding: 28px 20px 64px; }
+    .panel { background: var(--card); border: 1px solid var(--border-soft); border-radius: 14px; padding: 24px; margin-bottom: 20px; box-shadow: var(--shadow); }
+    h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.25; }
+    h2 { margin: 0 0 12px; font-size: 20px; padding-bottom: 8px; border-bottom: 1px solid var(--border-soft); }
     .subtitle { color: var(--muted); margin: 0; font-size: 14px; }
-    code { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 0.9em; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); }
-    pre { background: #0f172a; color: #e2e8f0; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
-    .item-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; background: var(--bg); margin-bottom: 10px; }
+    code { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 0.9em; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); }
+    pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 13px; line-height: 1.55; }
+    pre code { background: transparent; padding: 0; color: inherit; }
+    .item-card { border: 1px solid var(--border-soft); border-radius: 10px; padding: 12px 16px; background: var(--bg); margin-bottom: 10px; }
     .item-card strong { color: var(--accent); }
-    .tip { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 12px 14px; font-size: 14px; margin: 12px 0; }
+    .tip { background: var(--warn-soft); color: var(--text); border-left: 4px solid var(--warn); border-radius: 8px; padding: 12px 14px; font-size: 14px; margin: 12px 0; }
+    details { border: 1px solid var(--border-soft); border-radius: 10px; padding: 12px 16px; background: var(--bg); margin-top: 10px; }
+    summary { cursor: pointer; font-weight: 700; color: var(--accent); }
+    .diagram-box { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); padding: 14px; margin: 12px 0; }
+    .diagram-svg { width: 100%; height: auto; display: block; }
+    .svg-node { cursor: pointer; outline: none; }
+    .svg-node:hover rect, .svg-node:focus-visible rect { stroke: var(--accent); stroke-width: 2.5; }
+    .edge-flow { stroke-dasharray: 7 5; animation: flowDash 1.5s linear infinite; }
+    @keyframes flowDash { to { stroke-dashoffset: -24; } }
+    @media (prefers-reduced-motion: reduce) { .edge-flow { animation: none !important; stroke-dasharray: none !important; } }
+    .diagram-caption { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--border-soft); font-size: 13.5px; color: var(--muted); }
+    .diagram-caption strong { color: var(--text); }
+    .page-footer { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-soft); font-size: 14px; }
+    .page-footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    @media (max-width: 640px) {
+      .topbar { padding: 8px 12px; }
+      main { padding: 16px 12px 48px; }
+      .panel { padding: 18px 16px; }
+      h1 { font-size: 24px; }
+    }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="index.html">HackMD Local 文件中心</a>
-    <nav class="nav">
+    <a class="brand" href="index.html">HackMD Local</a>
+    <nav class="nav" aria-label="主要導覽">
       <a href="index.html">總覽</a>
       <a href="prd.html">PRD</a>
       <a href="sdd.html">SDD</a>
@@ -65,28 +92,36 @@
   <main>
     <section class="panel">
       <h1>HackMD Local 操作手冊</h1>
-      <p class="subtitle">快速上手指南：安裝啟動、快捷鍵、工作區、貼圖、簡報、書本模式與常見問題</p>
+      <p class="subtitle">程式碼基準：<code>19ebaf4</code> · 文件更新：2026-12-29 · 對象：日常使用者（安裝與操作）與維護開發者</p>
     </section>
 
     <section class="panel">
-      <h2>1. 啟動方式</h2>
+      <h2>1. 安裝與啟動</h2>
       <div class="item-card">
-        <strong>方式 A｜macOS 原生桌面版（推薦日常使用）</strong>
-        <p>從「應用程式」資料夾開啟 <code>HackMD Local.app</code>，或在 Finder 直接雙擊任何 <code>.md</code> 檔案即可開啟（底部狀態列會顯示 <code>Adapter: tauri</code>）。完全離線運作，不依賴 Docker。</p>
+        <strong>日常使用｜macOS 原生桌面版（推薦）</strong>
+        <p>將 <code>HackMD Local.app</code> 放入 <code>/Applications</code> 後即可直接開啟，或在 Finder 雙擊任何 <code>.md</code> / <code>.markdown</code> 檔案啟動（底部狀態列顯示 <code>Adapter: tauri</code>）。本地寫作完全離線，<strong>不依賴 Docker</strong>。（若筆記含 <code>https://</code> 遠端圖片，開啟時才會連線下載。）</p>
       </div>
       <div class="item-card">
-        <strong>方式 B｜Docker 瀏覽器開發版</strong>
-        <p>在專案資料夾執行 <code>docker compose up -d</code>，接著開啟 <code>http://localhost:5175</code>（底部狀態列顯示 <code>Adapter: browser</code>）。若埠號被佔用可改用 <code>HOST_PORT=5180 docker compose up -d</code>。</p>
+        <strong>設為預設 <code>.md</code> 開啟程式</strong>
+        <p>在 Finder 對任一 <code>.md</code> 檔按右鍵 →「取得資訊」→「打開檔案的應用程式」選擇 <code>HackMD Local.app</code> → 點選「全部更改」。</p>
       </div>
+      <details>
+        <summary>開發者專用｜啟動 Docker 瀏覽器版與環境還原提醒</summary>
+        <p style="font-size:14px;color:var(--muted);margin-top:8px;">專案本機開發環境已執行清理（移除 <code>target/</code>、<code>node_modules/</code>、<code>dist/</code>、Docker 映像與宿主機 Rust 工具鏈，保留原生 <code>.app</code>）。若要重新啟動開發伺服器：</p>
+        <pre><code># 啟動 Docker 瀏覽器開發版（Adapter: browser）
+docker compose up -d --build
+# 預設網址 http://localhost:5175；若埠號被佔用可改：
+HOST_PORT=5180 docker compose up -d</code></pre>
+        <p style="font-size:13.5px;color:var(--muted);">註：repo 尚無 <code>package-lock.json</code>，還原 Rust 打包時需先裝回 rustup 並執行 <code>cargo fetch --locked</code> 後再離線測試。</p>
+      </details>
     </section>
 
     <section class="panel">
-      <h2>2. 常用快捷鍵</h2>
-      <div class="item-card"><strong><code>Cmd / Ctrl + S</code></strong> — 儲存目前筆記（若尚未存過會開啟「另存新檔」對話框；按取消會保留未存標記 <code>•</code>）。</div>
-      <div class="item-card"><strong><code>Cmd / Ctrl + B</code></strong> — 將選取文字設為粗體（<code>**文字**</code>）。</div>
-      <div class="item-card"><strong><code>Cmd / Ctrl + I</code></strong> — 將選取文字設為斜體（<code>*文字*</code>）。</div>
-      <div class="item-card"><strong><code>Cmd / Ctrl + K</code> 或 <code>Cmd / Ctrl + P</code></strong> — 開啟快速切換與全文搜尋面板（方向鍵移動、<code>Enter</code> 開啟、<code>Esc</code> 關閉）。</div>
-      <div class="item-card"><strong>簡報模式</strong> — <code>← / →</code>、<code>空白鍵</code>、<code>PageUp / PageDown</code>、<code>Home / End</code> 翻頁，<code>Esc</code> 離開。</div>
+      <h2>2. 常用快捷鍵與焦點說明</h2>
+      <div class="item-card"><strong><code>Cmd / Ctrl + S</code></strong> — 儲存目前筆記。<strong>注意：目前僅綁定於編輯器內</strong>，若焦點在側欄或預覽區，請先點回編輯區再按。</div>
+      <div class="item-card"><strong><code>Cmd / Ctrl + B</code> / <code>I</code></strong> — 將選取文字設為粗體（<code>**文字**</code>）或斜體（<code>*文字*</code>）。</div>
+      <div class="item-card"><strong><code>Cmd / Ctrl + K</code> 或 <code>P</code></strong> — 開啟快速切換與全文搜尋面板（全文搜尋至少需輸入 <strong>2 個字元</strong>；方向鍵移動、<code>Enter</code> 開啟、<code>Esc</code> 關閉）。</div>
+      <div class="item-card"><strong>視窗內簡報模式</strong> — <code>← / →</code>、<code>空白鍵</code>、<code>PageUp / PageDown</code>、<code>Home / End</code> 翻頁，<code>Esc</code> 離開。</div>
     </section>
 
     <section class="panel">
@@ -118,54 +153,127 @@ flowchart TD
     </section>
 
     <section class="panel">
-      <h2>4. 剪貼簿貼圖與拖曳插圖</h2>
+      <h2>4. 動態決策樹：貼圖／拖曳插圖會發生什麼事？</h2>
+      <p class="subtitle">支援格式：<code>png</code>、<code>jpg</code>、<code>jpeg</code>、<code>webp</code>、<code>gif</code>、<code>bmp</code>、<code>tiff</code>、<code>tif</code>（單檔上限 10 MB）。點擊下方結果節點可查看細節。</p>
+      <div class="diagram-box">
+        <svg id="imgTreeSvg" class="diagram-svg" viewBox="0 0 820 260" role="group" aria-labelledby="itTitle itDesc">
+          <title id="itTitle">貼圖與拖曳插圖處理決策樹</title>
+          <desc id="itDesc">顯示圖片經過格式與大小檢查後，依桌面版已存檔、未存檔或瀏覽器版分別存入 assets 或內嵌 Base64。</desc>
+          <defs>
+            <marker id="itAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--accent)" /></marker>
+            <marker id="itOk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ok)" /></marker>
+            <marker id="itWarn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--warn)" /></marker>
+            <marker id="itDanger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--danger)" /></marker>
+          </defs>
+
+          <path d="M 165 110 L 210 110" stroke="var(--accent)" stroke-width="2" marker-end="url(#itAccent)" class="edge-flow" />
+          <!-- Fail format -->
+          <path d="M 295 148 L 295 196" stroke="var(--danger)" stroke-width="2" marker-end="url(#itDanger)" />
+          <text x="303" y="178" font-size="11" font-weight="700" fill="var(--danger)">否</text>
+          <!-- Pass format -->
+          <path d="M 380 110 L 420 110" stroke="var(--accent)" stroke-width="2" marker-end="url(#itAccent)" class="edge-flow" />
+          <text x="394" y="102" font-size="11" font-weight="700" fill="var(--ok)">是</text>
+          <!-- Saved desktop -->
+          <path d="M 595 92 L 630 58" stroke="var(--ok)" stroke-width="2.2" marker-end="url(#itOk)" class="edge-flow" />
+          <text x="598" y="68" font-size="10.5" font-weight="700" fill="var(--ok)">是</text>
+          <!-- Unsaved / Browser -->
+          <path d="M 595 128 L 630 162" stroke="var(--warn)" stroke-width="2.2" marker-end="url(#itWarn)" class="edge-flow" />
+          <text x="598" y="158" font-size="10.5" font-weight="700" fill="var(--warn)">否</text>
+
+          <g class="svg-node" tabindex="0" role="button" data-it-info="起點：使用 Cmd+V 貼上截圖，或將圖片檔案直接拖曳進編輯區（採用 capture: true 監聽相容 macOS WKWebView）。">
+            <rect x="20" y="76" width="145" height="68" rx="10" fill="var(--card)" stroke="var(--accent)" stroke-width="2" />
+            <text x="92" y="106" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">貼上／拖曳圖片</text>
+            <text x="92" y="126" text-anchor="middle" font-size="10.5" fill="var(--muted)">Cmd+V 或拖入</text>
+          </g>
+
+          <g class="svg-node" tabindex="0" role="button" data-it-info="格式與單檔大小檢查：副檔名/MIME 須符合白名單（含 tif），且單檔不可超過 10 MB。">
+            <rect x="210" y="72" width="170" height="76" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2" />
+            <text x="295" y="104" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">白名單格式 &amp;</text>
+            <text x="295" y="124" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">單檔 ≤ 10 MB？</text>
+          </g>
+
+          <g class="svg-node" tabindex="0" role="button" data-it-info="攔截提示：不合法格式會略過；單檔超限會顯示錯誤並中止。注意：一次拖入多張時若中途失敗，前幾張可能已寫入 assets/。">
+            <rect x="215" y="196" width="160" height="48" rx="8" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="1.8" />
+            <text x="295" y="225" text-anchor="middle" font-size="12" font-weight="700" fill="var(--danger)">拒絕並提示錯誤</text>
+          </g>
+
+          <g class="svg-node" tabindex="0" role="button" data-it-info="環境與存檔狀態判斷：只有桌面版（Tauri）且目前筆記已存檔到本機磁碟，才能取得 assets/ 目錄寫入權。">
+            <rect x="420" y="72" width="175" height="76" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+            <text x="507" y="104" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">桌面版且筆記</text>
+            <text x="507" y="124" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">已經存檔了嗎？</text>
+          </g>
+
+          <g class="svg-node" tabindex="0" role="button" data-it-info="最佳路徑：自動寫入筆記旁的 assets/（檔名含毫秒防覆寫），插入相對路徑 ![alt](assets/...) 並在預覽區離線顯示。">
+            <rect x="630" y="22" width="170" height="72" rx="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2" />
+            <text x="715" y="52" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ok)">寫入 assets/</text>
+            <text x="715" y="72" text-anchor="middle" font-size="10.5" fill="var(--muted)">插入相對路徑離線顯示</text>
+          </g>
+
+          <g class="svg-node" tabindex="0" role="button" data-it-info="退回路徑：內嵌為 Base64 Data URL。若「目前內容＋新圖片」超過 UTF-8 10 MB，會拒絕並提示先存檔改存 assets/。">
+            <rect x="630" y="130" width="170" height="72" rx="10" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2" />
+            <text x="715" y="160" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--warn)">內嵌 Base64</text>
+            <text x="715" y="180" text-anchor="middle" font-size="10.5" fill="var(--muted)">總量上限 10 MB</text>
+          </g>
+        </svg>
+        <div class="diagram-caption" id="itCaption"><strong>提示：</strong>點擊圖上任一節點，查看處理規則與注意事項。</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>5. 工作區、簡報、書本與匯出</h2>
       <ul>
-        <li>直接截圖（例如 macOS <code>Cmd + Ctrl + Shift + 4</code>）後在編輯器按 <code>Cmd + V</code>，或將圖片檔拖曳進編輯器即可自動插入。</li>
-        <li>支援格式：<code>png</code>、<code>jpg</code>、<code>jpeg</code>、<code>webp</code>、<code>gif</code>、<code>bmp</code>、<code>tiff</code>（單檔上限 10 MB）。</li>
-        <li><strong>已存檔筆記（桌面版）</strong>：自動儲存至筆記所在資料夾的 <code>assets/</code> 並插入相對路徑 <code>![alt](assets/...)</code>，預覽區會自動離線顯示。</li>
-        <li><strong>未存檔筆記</strong>：先以 Base64 Data URL 內嵌預覽（總大小上限 10 MB）；建議先存檔再貼圖，避免檔案膨脹。</li>
+        <li><strong>左側資料夾工作區</strong>：點工具列「資料夾」選擇目錄（瀏覽器版需支援 Directory Picker API）。</li>
+        <li><strong>簡報模式</strong>：點「簡報」開啟視窗內簡報，以獨立 <code>---</code> 分頁（自動忽略 Frontmatter 與程式碼區塊內的 <code>---</code>）。</li>
+        <li><strong>書本模式</strong>：先開資料夾再點「書本」；有 <code>SUMMARY.md</code> 時依其連結清單建目錄，否則依 <code>relativePath</code> 排序。</li>
+        <li><strong>匯出 HTML / 列印 PDF</strong>：兩者目前於桌面版尚未完成原生下載處理器與 <code>allow-print</code> 實機驗證；且獨立 HTML 匯出樣板尚未內嵌 KaTeX／highlight.js CSS。</li>
       </ul>
     </section>
 
     <section class="panel">
-      <h2>5. 工作區、簡報與書本模式</h2>
-      <ul>
-        <li><strong>左側資料夾工作區</strong>：點工具列「資料夾」選擇筆記目錄，點「側欄」可隨時收合；切換檔案前若有未存變更會跳出原生確認視窗。</li>
-        <li><strong>簡報模式</strong>：點工具列「簡報」，以獨立的 <code>---</code> 分頁（自動忽略 Frontmatter 與程式碼區塊內的 <code>---</code>）。</li>
-        <li><strong>書本模式</strong>：先開啟資料夾後點「書本」；若根目錄有 <code>SUMMARY.md</code> 會依其中的連結清單建立目錄，否則自動依檔名排序。</li>
-        <li><strong>匯出</strong>：「匯出 HTML」產生獨立單檔 HTML；「列印 / PDF」透過系統列印另存 PDF（自動隱藏工具列、側欄與編輯區）。</li>
-      </ul>
-    </section>
-
-    <section class="panel">
-      <h2>6. 常見問題</h2>
+      <h2>6. 常見問題（FAQ）</h2>
       <div class="tip">
-        <strong>Q：雙擊某個 <code>.md</code> 檔後若改動還沒存，再從 Finder 雙擊另一篇會怎樣？</strong><br/>
-        A：桌面版會跳出原生警告對話框詢問「捨棄變更」或「取消」，按取消即可完整保留目前草稿。
+        <strong>Q：有未存變更時，再從 Finder 雙擊另一篇 <code>.md</code> 會怎樣？</strong><br />
+        A：會跳出原生警告對話框詢問「捨棄變更」或「取消」。按取消會保留目前草稿，但注意該次雙擊的待開檔案已被清空、不會重播；另外直接關閉視窗或按 <code>Cmd+Q</code> 目前尚未補上原生攔截，請先存檔再離開。
+      </div>
+      <div class="item-card">
+        <strong>Q：為什麼在桌面版點筆記裡的 <code>https://...</code> 連結沒有反應？</strong>
+        <p>這是刻意的安全邊界：<code>on_navigation</code> 會擋下主視窗導往外部網址，避免惡意筆記挾持編輯器介面。請複製網址至瀏覽器開啟。</p>
+      </div>
+      <div class="item-card">
+        <strong>Q：開了整個資料夾，為什麼 <code>../images/pic.png</code> 還是沒顯示？</strong>
+        <p>基於資安邊界，所有含 <code>..</code> 的相對圖片路徑都會被後端與前端拒絕；請將圖片放在筆記同目錄的 <code>assets/</code> 或工作區子目錄內。</p>
       </div>
       <div class="item-card">
         <strong>Q：Mermaid 圖表語法打錯會讓整個預覽白畫面嗎？</strong>
-        <p>不會。單一圖表錯誤會被隔離成紅色錯誤提示卡片，其他段落與圖表維持正常顯示。</p>
-      </div>
-      <div class="item-card">
-        <strong>Q：為什麼單檔開啟時，非 <code>assets/</code> 子目錄的相對圖片沒顯示？</strong>
-        <p>基於資安邊界限制，單檔授權僅附帶同目錄的 <code>assets/</code> 讀取權。若圖片放在其他資料夾，請改用「資料夾」開啟整個工作區。</p>
+        <p>不會。單一圖表錯誤會被隔離成紅色錯誤提示卡片，其他段落維持正常顯示。</p>
       </div>
     </section>
+
+    <div class="page-footer">
+      <a href="sdd.html">← 上一篇：系統設計文件（SDD）</a>
+      <a href="security-report.html">下一篇：資安測試與修補報告 →</a>
+    </div>
   </main>
 
   <script>
-    const root = document.documentElement;
-    const btn = document.getElementById('themeToggle');
-    const saved = localStorage.getItem('docs-theme');
-    if (saved === 'dark' || saved === 'light') root.dataset.theme = saved;
-    const sync = () => { btn.textContent = root.dataset.theme === 'dark' ? '淺色' : '深色'; };
-    sync();
-    btn.addEventListener('click', () => {
-      root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('docs-theme', root.dataset.theme);
+    (function () {
+      var root = document.documentElement;
+      var btn = document.getElementById('themeToggle');
+      var sync = function () { btn.textContent = root.dataset.theme === 'dark' ? '淺色' : '深色'; };
       sync();
-    });
+      btn.addEventListener('click', function () {
+        root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        localStorage.setItem('docs-theme', root.dataset.theme);
+        sync();
+      });
+
+      var cap = document.getElementById('itCaption');
+      document.querySelectorAll('#imgTreeSvg .svg-node').forEach(function (n) {
+        var show = function () { cap.innerHTML = '<strong>節點規則：</strong>' + (n.getAttribute('data-it-info') || ''); };
+        n.addEventListener('click', show);
+        n.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } });
+      });
+    })();
   </script>
 </body>
 </html>
